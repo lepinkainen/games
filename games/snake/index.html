@@ -60,7 +60,9 @@
       </div>
       <p>Arrow keys or WASD to steer, swipe on touch, Space to pause.</p>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
+      const hs = highScores("snake");
       const N = 20;
       const canvas = document.getElementById("board");
       const ctx = canvas.getContext("2d");
@@ -95,6 +97,7 @@
         score = 0;
         food = spawnFood();
         state = "ready";
+        hs.dismiss();
         $("score").textContent = 0;
         $("pause").textContent = "Pause";
         say("Press an arrow key, WASD or swipe to start.");
@@ -120,6 +123,7 @@
           try { localStorage.setItem("snake-best", best); } catch (e) {}
         }
         say(`${msg} Score ${score}.`);
+        if (score > 0) hs.offer({ score });
       }
 
       function togglePause() {

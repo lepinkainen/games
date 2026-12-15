@@ -16,8 +16,8 @@ def main():
     games = []
     for d in sorted(p for p in (ROOT / "games").iterdir() if p.is_dir() and not p.name.startswith(".")):
         page = d / "index.html"
-        if d.name == "static":
-            sys.exit('error: a game cannot be named "static" (reserved for shared assets)')
+        if d.name in ("static", "api"):
+            sys.exit(f'error: a game cannot be named "{d.name}" (reserved)')
         if not page.is_file():
             sys.exit(f"error: games/{d.name}/ has no index.html")
         m = TITLE.search(page.read_text(encoding="utf-8"))

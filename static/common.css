@@ -99,3 +99,107 @@ button:active {
     transition: border-color 0.15s;
   }
 }
+
+input {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+  min-height: 44px;
+  padding: 0 0.5rem;
+}
+
+input:focus-visible {
+  outline: 3px solid var(--warn);
+  outline-offset: 2px;
+}
+
+/* shared high scores (static/scores.js) */
+.hs {
+  margin-top: 2rem;
+  padding: 1rem;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 4px;
+}
+
+.hs h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.hs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hs-list li {
+  display: grid;
+  grid-template-columns: 2.5rem 4rem 1fr auto;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  letter-spacing: 0.1em;
+}
+
+.hs-list li.me {
+  color: var(--bg);
+  background: var(--accent);
+}
+
+.hs-rank {
+  color: var(--muted);
+}
+
+.hs-list li.me .hs-rank {
+  color: inherit;
+}
+
+.hs-score,
+.hs-time {
+  text-align: right;
+}
+
+.hs-note,
+.hs-msg {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+
+.hs-msg:empty {
+  display: none;
+}
+
+.hs-msg:focus {
+  outline: none;
+}
+
+.hs-form {
+  margin-top: 0.75rem;
+}
+
+.hs-form[hidden] {
+  display: none;
+}
+
+.hs-form label {
+  display: block;
+  color: var(--warn);
+}
+
+.hs-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.hs-row input {
+  width: 6rem;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+}

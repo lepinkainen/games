@@ -5,8 +5,15 @@ Static multi-game site. Stdlib-only Python build, vanilla HTML/CSS/JS, no npm, n
 ## Layout
 
 - `games/<name>/index.html`: one self-contained game per folder, assets beside it. Built to `dist/<name>/`.
-- `static/`: shared assets, built to `dist/static/` (`common.css`, `favicon.svg`). `index.template.html` is the index page (`$GAME_LIST`, `string.Template`) and is not copied.
-- `build.py`: builds `dist/` (gitignored). Fails if a game has no `index.html` or `<title>`, or is named `static`.
+- `static/`: shared assets, built to `dist/static/` (`common.css`, `favicon.svg`, `scores.js`). `index.template.html` is the index page (`$GAME_LIST`, `string.Template`) and is not copied.
+- `build.py`: builds `dist/` (gitignored). Fails if a game has no `index.html` or `<title>`, or is named `static` or `api`.
+
+## High scores
+
+- `api/scores.mjs`: Node function, Web-standard `GET`/`POST` exports at `/api/scores`. Upstash Redis REST via `fetch` (env `KV_REST_API_URL`, `KV_REST_API_TOKEN`, server only; never read `.env*`). Region `fra1` in `vercel.json` matches the database.
+- `static/scores.js` (+ styles in `common.css`): `highScores(board)` returns `{setBoard, offer, dismiss}`. Games must keep working with the API down.
+- A new board needs an entry in `BOARDS` (api) and a `highScores`/`setBoard` call in the game. Scores are client-reported; fakes are possible by design.
+- Needs `vercel dev` locally. Tests: `node --test` (`tests/scores.test.mjs`, stubbed fetch, no network).
 
 ## Commands
 

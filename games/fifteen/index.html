@@ -83,7 +83,9 @@
       </div>
       <p>Click a tile in the gap's row or column to slide it, or use the arrow keys to move a tile into the gap in that direction. The timer starts on your first move.</p>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
+      const hs = highScores("fifteen");
       const $ = (id) => document.getElementById(id);
       const tiles = Array.from({ length: 15 }, (_, i) => {
         const b = document.createElement("button");
@@ -130,13 +132,14 @@
         shuffle();
         moves = 0;
         started = won = false;
+        hs.dismiss();
         say("");
         $("time").textContent = "0:00";
         render();
       }
 
-      function elapsed() {
-        const s = Math.floor((Date.now() - started) / 1000);
+      const seconds = () => Math.floor((Date.now() - started) / 1000);
+      function elapsed(s = seconds()) {
         return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
       }
 
@@ -175,8 +178,9 @@
         if (isSolved(board)) {
           won = true;
           clearInterval(timer);
-          $("time").textContent = elapsed();
-          let msg = `Solved in ${moves} moves, ${elapsed()}.`;
+          const secs = seconds();
+          $("time").textContent = elapsed(secs);
+          let msg = `Solved in ${moves} moves, ${elapsed(secs)}.`;
           if (!best || moves < best) {
             best = moves;
             msg += " New best!";
@@ -184,7 +188,8 @@
           }
           say(msg);
           render();
-          $("new").focus();
+          const shown = hs.offer({ score: moves, time: secs }, { focus: true });
+          if (!shown) $("new").focus();
           return;
         }
         render();

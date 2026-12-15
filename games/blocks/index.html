@@ -75,6 +75,9 @@
         -webkit-user-select: none;
         -webkit-touch-callout: none;
       }
+      .hs {
+        margin-top: 4rem; /* keeps the scores below the fold on a 375x667 phone */
+      }
       @media (max-width: 480px) {
         .hint {
           display: none;
@@ -110,7 +113,9 @@
         <button type="button" data-act="drop" aria-label="Hard drop">&#10515;</button>
       </div>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
+      const hs = highScores("blocks");
       const W = 10, H = 20, LOCK_MS = 500, MAX_RESETS = 15;
       const $ = (id) => document.getElementById(id);
       const canvas = $("board"), ctx = canvas.getContext("2d");
@@ -162,6 +167,7 @@
         if (!fits(cur.cells, cur.x, cur.y)) {
           state = "over";
           say(`Game over. Score ${score}.`);
+          if (score > 0) hs.offer({ score });
         }
       }
 
@@ -172,6 +178,7 @@
         score = lines = 0;
         level = 1;
         state = "playing";
+        hs.dismiss();
         $("pause").textContent = "Pause";
         say("");
         spawn();

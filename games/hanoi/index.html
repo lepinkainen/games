@@ -102,6 +102,7 @@
       <div class="scores">
         <span>Moves <b id="moves">0</b></span>
         <span>Minimum <b id="min">0</b></span>
+        <span>Time <b id="time">0:00</b></span>
         <span>Best <b id="best">-</b></span>
       </div>
       <label>Discs <select id="discs"></select></label>
@@ -117,11 +118,17 @@
       </div>
       <p>Click a peg to lift its top disc, then click another peg to drop it. Keys 1, 2, 3 pick pegs. Undo counts as a move.</p>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const pegEls = [...document.querySelectorAll(".peg")];
       const NAMES = ["Left", "Middle", "Right"];
-      let n, pegs, sel, moves, history, won;
+      const hs = highScores("hanoi-4"); // matches the select's default
+      let n, pegs, sel, moves, history, won, started, timer;
+
+      const seconds = () => Math.floor((Date.now() - started) / 1000);
+      const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      function tickTime() { $("time").textContent = clock(seconds()); }
 
       function getBest() {
         try { return Number(localStorage.getItem("hanoi-best-" + n)) || 0; } catch (e) { return 0; }
@@ -136,6 +143,11 @@
         moves = 0;
         history = [];
         won = false;
+        clearInterval(timer);
+        started = 0;
+        $("time").textContent = "0:00";
+        hs.dismiss();
+        hs.setBoard("hanoi-" + n);
         say("Pick a peg to lift its top disc.");
         draw();
       }
@@ -180,16 +192,24 @@
           const top = pegs[i][pegs[i].length - 1];
           if (top < d) return say(`Illegal: disc ${d} cannot go on smaller disc ${top}.`);
           history.push([sel, i]);
+          if (!started) {
+            started = Date.now();
+            timer = setInterval(tickTime, 250);
+          }
           move(sel, i);
           sel = null;
           if (pegs[2].length === n) {
             won = true;
+            clearInterval(timer);
+            const secs = seconds();
+            $("time").textContent = clock(secs);
             let msg = `Solved in ${moves} moves (minimum ${2 ** n - 1}).`;
             if (!getBest() || moves < getBest()) {
               msg += " New best!";
               try { localStorage.setItem("hanoi-best-" + n, moves); } catch (e) {}
             }
             say(msg);
+            hs.offer({ score: moves, time: secs });
           } else {
             say(`Moved disc ${d} to the ${NAMES[i].toLowerCase()} peg.`);
           }
@@ -202,7 +222,11 @@
         const [from, to] = history.pop();
         move(to, from); // counts as a move so bests stay honest
         sel = null;
-        won = false;
+        if (won) { // the clock resumes from the original start
+          won = false;
+          hs.dismiss();
+          timer = setInterval(tickTime, 250);
+        }
         say("Undid last move (counts as a move).");
         draw();
       }
