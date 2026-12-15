@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Solitaire</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      main {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+        max-width: 42rem;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.5rem 0;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .buttons button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      @media (max-width: 360px) {
+        .buttons button {
+          padding-inline: 0.5rem;
+        }
+      }
+      select {
+        font: inherit;
+        color: var(--text);
+        background: var(--panel);
+        border: 2px solid var(--line);
+        border-radius: 4px;
+        min-height: 44px;
+        padding: 0 0.5rem;
+      }
+      #status,
+      #result {
+        color: var(--warn);
+      }
+      #result:empty {
+        display: none;
+      }
+      #status.quiet { /* moves are announced to screen readers only */
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      dialog {
+        box-sizing: border-box;
+        width: min(28rem, 100vw - 2rem);
+        color: var(--text);
+        background: var(--bg);
+        border: 2px solid var(--line);
+        border-radius: 4px;
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+      }
+      dialog .hs {
+        margin: 1rem 0;
+      }
+      #backs {
+        width: min(36rem, 100vw - 2rem);
+      }
+      #backs h2 {
+        margin: 0;
+        font-size: 1.125rem;
+      }
+      #choices {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0;
+      }
+      #choices button {
+        width: min(6rem, (100% - 1rem) / 3);
+        padding: 0.375rem;
+        font-size: 0.875rem;
+      }
+      #choices svg {
+        display: block;
+        width: 100%;
+        margin-bottom: 0.375rem;
+      }
+      #choices [aria-pressed="true"] {
+        color: var(--accent);
+        border-color: var(--accent);
+        background: #19322c;
+      }
+      #board {
+        --line: #4a9069;
+        --muted: #a5cdb5;
+        flex: 1; /* the table reaches the bottom of the window, so it rarely has to grow */
+        margin: 1rem -0.5rem 0;
+        padding: 0.5rem;
+        background: #17603a;
+        border-radius: 6px;
+        container-type: inline-size;
+        touch-action: manipulation; /* no double-tap zoom */
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .piles {
+        --gap: 4px;
+        --w: calc((100cqw - 6 * var(--gap)) / 7); /* card width; heights and offsets are multiples of it */
+        display: grid;
+        grid-template-columns: repeat(7, var(--w));
+        align-content: start;
+        gap: 10px var(--gap);
+      }
+      .pile {
+        position: relative;
+        min-height: calc(1.4 * var(--w));
+      }
+      .pile.waste {
+        grid-column: span 2;
+      }
+      .pile::before {
+        content: "";
+        position: absolute;
+        box-sizing: border-box; /* common.css does not reach pseudo-elements */
+        width: var(--w);
+        height: calc(1.4 * var(--w));
+        border: 2px solid var(--line);
+        border-radius: 4px;
+      }
+      .card,
+      .slot {
+        position: absolute;
+        left: calc(var(--x, 0) * var(--w));
+        top: calc(var(--y, 0) * var(--w));
+        width: var(--w);
+        height: calc(1.4 * var(--w));
+        min-height: 0;
+        padding: 0;
+      }
+      .slot,
+      .slot:active {
+        background: none;
+        color: var(--muted);
+        font-size: calc(0.5 * var(--w));
+      }
+      .card,
+      .card:active {
+        background: none;
+        border: 0;
+        border-radius: calc(0.06 * var(--w));
+      }
+      .card svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none; /* the button itself must be the pointer target */
+      }
+      .card:enabled {
+        touch-action: none; /* playable cards are dragged, not scrolled */
+      }
+      .card:disabled,
+      .slot:disabled {
+        cursor: default;
+      }
+      .card.selected::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        border: 3px solid #e07b00; /* no fill: dark-mode extensions recolour it and hide the card */
+        pointer-events: none;
+      }
+      .card:focus-visible {
+        outline-color: #1c5fd4;
+        outline-offset: -3px;
+      }
+      .target { /* a dragged card would land here */
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      .card.dragging {
+        z-index: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <h1>Solitaire</h1>
+        <a href="/">All games</a>
+      </div>
+      <div class="scores">
+        <span>Moves <b id="moves">0</b></span>
+        <span>Time <b id="time">0:00</b></span>
+        <span>Best <b id="best">-</b></span>
+      </div>
+      <div class="buttons">
+        <label>Draw <select id="mode" autocomplete="off"><option>1</option><option>3</option></select></label>
+        <button id="new" type="button">New game</button>
+        <button id="undo" type="button">Undo</button>
+        <button id="choose-back" type="button" aria-haspopup="dialog">Backs</button>
+        <button id="more" type="button">Scores &amp; help</button>
+        <button id="finish" type="button">Auto-finish</button>
+      </div>
+      <p id="status" class="quiet" role="status" aria-live="polite"></p>
+      <div id="board" role="group" aria-label="Solitaire board"><div class="piles" id="piles"></div></div>
+      <dialog id="backs" aria-labelledby="backs-title">
+        <h2 id="backs-title">Card backs</h2>
+        <div id="choices"></div>
+        <form method="dialog"><button>Close</button></form>
+      </dialog>
+      <dialog id="info" aria-label="Scores and help">
+        <p id="result"></p>
+        <p>Drag cards, or click a card and then its destination. Double click sends a card to its foundation. Keys: D draws, U undoes. Undo counts as a move. Changing the draw starts a new game.</p>
+        <form method="dialog"><button id="close">Close</button></form>
+      </dialog>
+    </main>
+    <script src="/static/scores.js"></script>
+    <script src="/static/card-backs.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      // pile indexes: stock, waste, four foundations (in suit order), seven columns; the last card of a pile is its top
+      const STOCK = 0, WASTE = 1, FOUND = 2, COL = 6;
+      const SUITS = ["♠︎", "♥︎", "♦︎", "♣︎"]; // FE0E: text glyphs, not emoji
+      const SUIT_NAMES = ["spades", "hearts", "diamonds", "clubs"];
+      const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+      const RANK_NAMES = { A: "ace", J: "jack", Q: "queen", K: "king" };
+      const suit = (c) => Math.floor(c / 13), rank = (c) => c % 13;
+      // id of the card's symbol in /static/cards.svg, e.g. 10H
+      const face = (c) => RANKS[rank(c)] + "SHDC"[suit(c)];
+      const isRed = (c) => suit(c) === 1 || suit(c) === 2;
+      const name = (c) => `${RANK_NAMES[RANKS[rank(c)]] || RANKS[rank(c)]} of ${SUIT_NAMES[suit(c)]}`;
+
+      const art = (id) => `<svg viewBox="0 0 100 140" aria-hidden="true"><use href="#${id}"/></svg>`;
+      function setArt(el, id) {
+        if (el.art === id) return;
+        el.art = id;
+        el.innerHTML = id && art(id);
+      }
+      // The deck is inlined once: Safari blinks when cards are redrawn from an external file.
+      fetch("/static/cards.svg").then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((svg) => {
+        const deck = document.createElement("div");
+        deck.style.cssText = "position: absolute; width: 0; height: 0; overflow: hidden";
+        deck.setAttribute("aria-hidden", "true");
+        deck.innerHTML = svg;
+        document.body.append(deck);
+      }).catch(() => {
+        $("status").className = "";
+        say("The cards could not be loaded. Reload the page to try again.");
+      });
+      const button = () => Object.assign(document.createElement("button"), { type: "button" });
+      let back = preferredCardBack();
+      for (const [id, label] of cardBacks) {
+        const choice = button();
+        choice.innerHTML = art(id);
+        choice.append(label);
+        choice.value = id;
+        choice.addEventListener("click", () => {
+          back = id;
+          try { localStorage.setItem("card-back", back); } catch (e) {}
+          $("backs").close();
+          render();
+        });
+        $("choices").append(choice);
+      }
+      $("choose-back").addEventListener("click", () => {
+        for (const choice of $("choices").children) {
+          choice.setAttribute("aria-pressed", choice.value === back);
+          choice.autofocus = choice.value === back;
+        }
+        $("backs").showModal();
+      });
+      const cardEls = Array.from({ length: 52 }, button);
+      const slotEls = Array.from({ length: 13 }, (_, p) => {
+        const b = button();
+        const foundation = p >= FOUND && p < COL;
+        b.className = "slot";
+        b.textContent = foundation ? SUITS[p - FOUND] : "";
+        b.setAttribute("aria-label", p === WASTE ? "Empty waste" : foundation ? `Empty ${SUIT_NAMES[p - FOUND]} foundation` : `Empty column ${p - COL + 1}`);
+        return b;
+      });
+      const pileEls = slotEls.map((_, p) => {
+        const d = document.createElement("div");
+        d.className = p === WASTE ? "pile waste" : "pile";
+        d.setAttribute("role", "group");
+        return d;
+      });
+      $("piles").append(...pileEls);
+
+      try { $("mode").value = localStorage.getItem("solitaire-draw") === "3" ? "3" : "1"; } catch (e) {}
+      const hs = highScores("solitaire-" + $("mode").value);
+      $("result").after(document.querySelector(".hs")); // keep the scores out of sight while playing
+
+      // down[p]: face-down cards in pile p; fan: cards of the latest draw still on the waste
+      let piles, down, fan, drawCount, sel, moves, history, started, timer, finishTimer;
+      let locked; // after a win and while auto-finishing
+      let drag = null, dragged = false, lastTap = {};
+
+      const seconds = () => Math.floor((Date.now() - started) / 1000);
+      const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      function say(msg) { $("status").textContent = msg; }
+      function getBest() {
+        try { return Number(localStorage.getItem("solitaire-best-" + drawCount)) || 0; } catch (e) { return 0; }
+      }
+
+      function newGame() {
+        clearInterval(timer);
+        clearTimeout(finishTimer);
+        const deck = Array.from({ length: 52 }, (_, i) => i);
+        for (let i = 51; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        piles = pileEls.map((_, p) => (p < COL ? [] : deck.splice(0, p - COL + 1)));
+        piles[STOCK] = deck;
+        down = piles.map((_, p) => Math.max(0, p - COL));
+        drawCount = Number($("mode").value);
+        fan = moves = started = 0;
+        sel = null;
+        history = [];
+        locked = false;
+        lastTap = {};
+        hs.dismiss();
+        $("result").textContent = "";
+        hs.setBoard("solitaire-" + drawCount);
+        $("time").textContent = "0:00";
+        say("");
+        render();
+      }
+
+      const won = () => piles.slice(FOUND, COL).every((p) => p.length === 13);
+      const pileOf = (c) => piles.findIndex((p) => p.includes(c));
+
+      // the cards that move along with playable card c
+      function runFrom(c) {
+        const p = piles[pileOf(c)];
+        return p.slice(p.indexOf(c));
+      }
+
+      function legal(run, to) {
+        const c = run[0], top = piles[to].at(-1);
+        if (to >= COL) return top === undefined ? rank(c) === 12 : isRed(top) !== isRed(c) && rank(top) === rank(c) + 1;
+        return to === FOUND + suit(c) && run.length === 1 && rank(c) === piles[to].length;
+      }
+
+      // bookkeeping shared by every counted move, before the piles change
+      function begin() {
+        history.push(structuredClone({ piles, down, fan }));
+        moves++;
+        sel = null;
+        if (!started) {
+          started = Date.now();
+          timer = setInterval(() => { $("time").textContent = clock(seconds()); }, 250);
+        }
+      }
+
+      function play(run, to) {
+        begin();
+        const from = pileOf(run[0]);
+        piles[from].splice(-run.length);
+        piles[to].push(...run);
+        if (from === WASTE) fan--;
+        if (down[from] && down[from] === piles[from].length) down[from]--;
+        if (won()) return win();
+        say(`Moved ${name(run[0])}.`);
+        render(run[0]);
+      }
+
+      function drawStock() {
+        if (locked) return;
+        if (!piles[STOCK].length && !piles[WASTE].length) return say("No cards left to draw.");
+        begin();
+        if (piles[STOCK].length) {
+          const drawn = piles[STOCK].splice(-drawCount).reverse();
+          piles[WASTE].push(...drawn);
+          fan = drawn.length;
+          say(`Drew ${name(drawn.at(-1))}.`);
+        } else {
+          piles[STOCK] = piles[WASTE].reverse();
+          piles[WASTE] = [];
+          fan = 0;
+          say("Turned the waste over.");
+        }
+        render();
+      }
+
+      function undo() {
+        if (locked || !history.length) return;
+        ({ piles, down, fan } = history.pop());
+        moves++; // so bests stay honest
+        sel = null;
+        say("Undid last move (counts as a move).");
+        render();
+      }
+
+      function win() {
+        locked = true;
+        clearInterval(timer);
+        const secs = seconds(), best = getBest();
+        $("time").textContent = clock(secs);
+        let msg = `Solved in ${moves} moves, ${clock(secs)}.`;
+        if (!best || moves < best) {
+          msg += " New best!";
+          try { localStorage.setItem("solitaire-best-" + drawCount, moves); } catch (e) {}
+        }
+        say(msg);
+        render();
+        $("result").textContent = msg;
+        $("info").showModal();
+        if (!hs.offer({ score: moves, time: secs }, { focus: true })) $("close").focus();
+      }
+
+      const canFinish = () => !locked && !piles[STOCK].length && !piles[WASTE].length && down.every((n) => !n);
+
+      function finishStep() {
+        // every column is a descending run here, so a playable card always exists
+        const c = piles.slice(COL).map((p) => p.at(-1)).find((c) => c !== undefined && legal([c], FOUND + suit(c)));
+        play([c], FOUND + suit(c));
+        if (won()) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) finishStep();
+        else finishTimer = setTimeout(finishStep, 120);
+      }
+
+      function showCard(c, faceUp, playable, x, y) {
+        const el = cardEls[c], selected = faceUp && sel !== null && runFrom(sel).includes(c);
+        el.className = "card" + (selected ? " selected" : "");
+        el.disabled = !playable;
+        el.style.setProperty("--x", x);
+        el.style.setProperty("--y", y);
+        // a face-down card must not give itself away in the DOM
+        el.setAttribute("aria-label", faceUp ? name(c) : "Face-down card");
+        el.setAttribute("aria-pressed", selected);
+        setArt(el, faceUp ? face(c) : back);
+        return el;
+      }
+
+      function pileContent(p) {
+        const pile = piles[p], n = pile.length;
+        if (!n) {
+          slotEls[p].disabled = locked || p === WASTE;
+          return [slotEls[p]];
+        }
+        if (p >= COL) {
+          // offsets in card widths; long columns are squeezed to at most 5.6
+          const offset = (i) => Math.min(i, down[p]) * 0.22 + Math.max(0, i - down[p]) * 0.5;
+          const squeeze = Math.min(1, 5.6 / offset(n - 1));
+          return pile.map((c, i) => showCard(c, i >= down[p], i >= down[p] && !locked, 0, offset(i) * squeeze));
+        }
+        // the fanned cards plus one underneath, which shows while the top card is dragged
+        const fanned = p === WASTE ? Math.max(fan, 1) : 1;
+        const shown = pile.slice(-fanned - 1), under = shown.length - fanned;
+        return shown.map((c, i) => showCard(c, true, c === pile.at(-1) && !locked, Math.max(0, i - under) * 0.52, 0));
+      }
+
+      function renderStock() {
+        const el = slotEls[STOCK], n = piles[STOCK].length;
+        el.className = n ? "card" : "slot";
+        setArt(el, n ? back : "");
+        if (!n) el.textContent = piles[WASTE].length ? "↻" : "";
+        el.disabled = locked;
+        el.setAttribute("aria-label", n ? `Stock, ${n} cards, draw` : piles[WASTE].length ? "Stock empty, turn the waste over" : "Stock empty");
+      }
+
+      function render(moved) {
+        endDrag(); // whatever changed the board, a drag in progress is void
+        const focused = $("board").contains(document.activeElement) && document.activeElement;
+        $("moves").textContent = moves;
+        $("best").textContent = getBest() || "-";
+        $("undo").disabled = locked || !history.length;
+        $("finish").hidden = $("finish").disabled = !canFinish();
+        renderStock();
+        pileEls.forEach((el, p) => {
+          const want = p === STOCK ? [slotEls[STOCK]] : pileContent(p);
+          // leave cards that stay put in the DOM, so they are not repainted
+          for (const child of [...el.children]) if (!want.includes(child)) child.remove();
+          want.forEach((child, i) => { if (el.children[i] !== child) el.insertBefore(child, el.children[i] || null); });
+          el.setAttribute("aria-label", p === STOCK ? "Stock" : p === WASTE ? `Waste, ${piles[p].length} cards`
+            : p < COL ? `${SUIT_NAMES[p - FOUND]} foundation` : `Column ${p - COL + 1}, ${down[p]} face down`);
+          if (p >= COL) el.style.minHeight = `calc(${1.4 + Number(el.lastChild.style.getPropertyValue("--y"))} * var(--w))`;
+        });
+        if (focused) { // re-inserting an element drops its focus
+          [focused, cardEls[moved], slotEls[STOCK]].find((el) => el?.isConnected && !el.disabled)?.focus({ preventScroll: true });
+        }
+      }
+
+      function tap(el) {
+        if (locked) return;
+        const p = pileEls.indexOf(el.parentNode), c = cardEls.indexOf(el); // c is -1 for an empty pile
+        const twice = c >= 0 && lastTap.c === c && Date.now() - lastTap.at < 400;
+        lastTap = { c, at: Date.now() };
+        if (p === STOCK) return drawStock();
+        if (twice && legal(runFrom(c), FOUND + suit(c))) return play([c], FOUND + suit(c));
+        if (sel !== null) {
+          const run = runFrom(sel);
+          if (legal(run, p)) return play(run, p);
+          if (c < 0) return say(`Illegal: ${name(sel)} cannot go there.${p >= COL ? " Only a king can start an empty column." : ""}`);
+          if (run.includes(c)) {
+            sel = null;
+            say("Cancelled.");
+            return render();
+          }
+        }
+        if (c < 0) return say("That pile is empty.");
+        sel = c;
+        say(`Picked ${name(c)}. Pick a destination.`);
+        render();
+      }
+
+      // Dragging. A press becomes a drag after 6px; until then it can still end as a click.
+      function endDrag() {
+        if (!drag) return;
+        markTarget(-1);
+        dragged = drag.moved; // a click may follow the release; it must not count as a tap
+        for (const el of drag.els) {
+          el.classList.remove("dragging");
+          el.style.transform = "";
+        }
+        drag = null;
+      }
+
+      function overlap(a, b) {
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return w > 0 && h > 0 ? w * h : 0;
+      }
+
+      // the legal pile the dragged card overlaps most (by at least a fifth), or -1
+      function dropTarget({ run, els }) {
+        const box = els[0].getBoundingClientRect();
+        let to = -1, most = 0.2 * box.width * box.height; // a mere touch does not count
+        pileEls.forEach((el, p) => {
+          const area = legal(run, p) ? overlap(box, el.getBoundingClientRect()) : 0;
+          if (area > most) [to, most] = [p, area];
+        });
+        return to;
+      }
+
+      function markTarget(p) {
+        const el = pileEls[p]?.lastChild, old = $("board").querySelector(".target");
+        if (el === old) return;
+        old?.classList.remove("target");
+        el?.classList.add("target");
+      }
+
+      $("board").addEventListener("pointerdown", (e) => {
+        if (drag || e.button) return; // a second finger is ignored
+        dragged = false;
+        const c = cardEls.indexOf(e.target);
+        if (locked || c < 0 || e.target.disabled) return;
+        const run = runFrom(c);
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, run, els: run.map((c) => cardEls[c]), moved: false };
+      });
+      addEventListener("pointermove", (e) => {
+        if (e.pointerId !== drag?.id) return;
+        if (!e.buttons) return endDrag(); // released where we could not see it
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved) {
+          if (Math.hypot(dx, dy) < 6) return;
+          drag.moved = true;
+          drag.els[0].setPointerCapture(e.pointerId);
+          drag.els.forEach((el) => el.classList.add("dragging"));
+        }
+        drag.els.forEach((el) => { el.style.transform = `translate(${dx}px, ${dy}px)`; });
+        markTarget(dropTarget(drag));
+      });
+      addEventListener("pointerup", (e) => {
+        if (e.pointerId !== drag?.id) return;
+        const { run, moved } = drag;
+        const to = moved ? dropTarget(drag) : -1;
+        endDrag();
+        if (to >= 0) play(run, to);
+      });
+      for (const type of ["pointercancel", "lostpointercapture"]) {
+        addEventListener(type, (e) => { if (e.pointerId === drag?.id) endDrag(); });
+      }
+
+      $("board").addEventListener("click", (e) => {
+        if (dragged && e.detail) return; // detail is 0 for keyboard clicks
+        const el = e.target.closest("button");
+        if (el) tap(el);
+      });
+      document.addEventListener("keydown", (e) => {
+        if ($("info").open || $("backs").open || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("select, input")) return;
+        if (e.key.toLowerCase() === "d") drawStock();
+        if (e.key.toLowerCase() === "u") undo();
+      });
+      $("mode").addEventListener("change", () => {
+        try { localStorage.setItem("solitaire-draw", $("mode").value); } catch (e) {}
+        newGame();
+      });
+      $("new").addEventListener("click", newGame);
+      $("undo").addEventListener("click", undo);
+      $("more").addEventListener("click", () => $("info").showModal());
+      $("finish").addEventListener("click", () => {
+        if (!canFinish()) return;
+        locked = true;
+        finishStep();
+      });
+
+      newGame();
+    </script>
+  </body>
+</html>

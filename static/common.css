@@ -140,10 +140,10 @@ input:focus-visible {
 
 .hs-list li {
   display: grid;
-  grid-template-columns: 2.5rem 4rem 1fr auto;
+  grid-template-columns: 1.5rem 2.5rem 1fr auto;
   gap: 0.5rem;
   padding: 0 0.5rem;
-  letter-spacing: 0.1em;
+  white-space: nowrap;
 }
 
 .hs-list li.me {

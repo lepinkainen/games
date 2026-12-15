@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Playing cards</title>
+    <link rel="icon" href="/static/favicon.svg" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      body { background: #102a27; }
+      main { max-width: 82rem; padding: clamp(14px, 3vw, 40px); margin: auto; }
+      header, footer { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+      header { justify-content: space-between; margin-bottom: 1.5rem; }
+      h1 { font: italic 2.5rem Georgia, serif; text-transform: none; letter-spacing: -.04em; color: #fffcf1; margin: 0; }
+      p, h2 { color: #b6d5c9; font-size: .875rem; margin: 0; }
+      h2 { text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; margin-bottom: .75rem; }
+      .suit { display: grid; grid-template-columns: repeat(13, 1fr); gap: .75vw; margin-bottom: 1rem; }
+      .face, .face:active { background: transparent; padding: 0; border: 0; min-height: 0; cursor: zoom-in; }
+      svg { display: block; width: 100%; aspect-ratio: 5 / 7; filter: drop-shadow(0 2px 2px #001b); }
+      .face:hover, .face:focus-visible { transform: translateY(-4px); }
+      footer { border-top: 1px solid #396059; padding-top: 1.25rem; margin-top: 1.5rem; gap: 2rem; align-items: start; }
+      .sample { display: flex; gap: .75rem; }
+      #backs { flex-wrap: wrap; }
+      .sample svg { width: min(20vw, 88px); }
+      .stack { flex-direction: column; gap: 0; }
+      .stack svg + svg { margin-top: max(-18vw, -79.2px); }
+      dialog { background: transparent; border: none; width: min(90vw, 54vh, 30rem); padding: 1rem; color: white; text-align: center; }
+      dialog::backdrop { background: #041311e8; }
+      dialog svg { cursor: zoom-out; }
+      nav { display: flex; align-items: center; justify-content: space-between; margin-top: 1rem; }
+      nav button { background: transparent; border-color: #53766d; min-width: 44px; }
+      #close { margin: 1rem auto 0; }
+      @media (max-width: 850px) {
+        .suit { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 8px; margin-bottom: 1.5rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Playing cards</h1>
+        <p>Choose a card to enlarge it</p>
+      </header>
+      <div id="deck"></div>
+      <footer>
+        <section><h2>Joker</h2><div class="sample" id="extras"></div></section>
+        <section id="card-backs"><h2>Card backs</h2><div class="sample" id="backs"></div></section>
+        <section><h2>Klondike stack</h2><div class="sample stack" id="stack"></div></section>
+      </footer>
+    </main>
+    <dialog aria-labelledby="name">
+      <div id="detail"></div>
+      <nav>
+        <button id="prev" aria-label="Previous card">←</button>
+        <span id="name" aria-live="polite"></span>
+        <button id="next" aria-label="Next card">→</button>
+      </nav>
+      <button id="close" autofocus>Close</button>
+    </dialog>
+    <script src="/static/card-backs.js"></script>
+    <script>
+      const dialog = document.querySelector("dialog");
+      const cards = [];
+      let current;
+      const art = id => `<svg aria-hidden="true" viewBox="0 0 100 140"><use href="/static/cards.svg#${id}"/></svg>`;
+      function show(index) {
+        current = (index + cards.length) % cards.length;
+        document.getElementById("detail").innerHTML = art(cards[current].id);
+        document.getElementById("name").textContent = cards[current].name;
+      }
+      function add(parent, id, name) {
+        const button = document.createElement("button");
+        button.className = "face";
+        button.setAttribute("aria-label", name);
+        button.innerHTML = art(id);
+        const index = cards.push({ id, name }) - 1;
+        button.onclick = () => {
+          show(index);
+          dialog.showModal();
+        };
+        parent.append(button);
+      }
+      for (const suit of ["Spades", "Hearts", "Diamonds", "Clubs"]) {
+        const row = document.createElement("div");
+        row.className = "suit";
+        document.getElementById("deck").append(row);
+        for (const rank of ["Ace", 2, 3, 4, 5, 6, 7, 8, 9, 10, "Jack", "Queen", "King"]) {
+          add(row, (rank[0] || rank) + suit[0], rank + " of " + suit.toLowerCase());
+        }
+      }
+      add(document.getElementById("extras"), "joker", "Joker");
+      for (const [id, label] of cardBacks) {
+        add(document.getElementById("backs"), id, label);
+      }
+      document.getElementById("stack").innerHTML = ["KS", "QH", "JC", "10D"].map(art).join("");
+      document.getElementById("prev").onclick = () => show(current - 1);
+      document.getElementById("next").onclick = () => show(current + 1);
+      document.getElementById("close").onclick = () => dialog.close();
+      dialog.onclick = e => {
+        if (e.target === dialog || e.target.closest("#detail")) dialog.close();
+      };
+      dialog.onkeydown = e => {
+        if (e.key === "ArrowLeft") show(current - 1);
+        if (e.key === "ArrowRight") show(current + 1);
+      };
+    </script>
+  </body>
+</html>

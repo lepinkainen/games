@@ -1,0 +1,402 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 140">
+  <title>Playing cards</title>
+  <!-- Reference a symbol by rank and suit, e.g. cards.svg#10H. -->
+  <defs>
+    <rect id="paper" x=".6" y=".6" width="98.8" height="138.8" rx="6" fill="#fffcf1" stroke="#b8b4a9" stroke-width="1.2"/>
+
+    <!-- Suit marks are centred on the origin. -->
+    <path id="S" d="M0-11C-3-7-10-4-10 2a5.6 5.6 0 0 0 9 4Q-1 9-5 11H5Q1 9 1 6a5.6 5.6 0 0 0 9-4C10-4 3-7 0-11Z"/>
+    <path id="H" d="M0 10C-2 7-10 2-10-4a5.6 5.6 0 0 1 10-3 5.6 5.6 0 0 1 10 3C10 2 2 7 0 10Z"/>
+    <path id="D" d="M0-11 9 0 0 11-9 0Z"/>
+    <path id="C" d="M-3-1a5.5 5.5 0 1 1 6 0 5.3 5.3 0 1 1-2 6q0 4 4 6H-5q4-2 4-6a5.3 5.3 0 1 1-2-6Z"/>
+
+    <!-- Stack the rank and suit within the top 37 units for overlapping cards. -->
+    <path id="rA" transform="translate(1 0.6) scale(.8)" d="M7 25 14 6H17L24 25M10 19H21"/>
+    <path id="r2" transform="translate(1 0.6) scale(.8)" d="M8 11C9 3 23 4 22 12Q22 15 9 24H23"/>
+    <path id="r3" transform="translate(1 0.6) scale(.8)" d="M9 7H22L15 15C25 13 25 25 15 25Q10 25 8 22"/>
+    <path id="r4" transform="translate(1 0.6) scale(.8)" d="M19 25V6H16L7 19H24"/>
+    <path id="r5" transform="translate(1 0.6) scale(.8)" d="M22 7H10L9 15C26 9 26 25 15 25Q10 25 8 22"/>
+    <path id="r6" transform="translate(1 0.6) scale(.8)" d="M21 8C15 3 8 8 8 18a7 6.5 0 1 0 14 0 7 6.5 0 1 0-14 0"/>
+    <path id="r7" transform="translate(1 0.6) scale(.8)" d="M8 7H23L13 25"/>
+    <path id="r8" transform="translate(1 0.6) scale(.8)" d="M15 15a6.1 4.5 0 1 1 .01 0a7 5 0 1 1-.01 0"/>
+    <use id="r9" href="#r6" transform="rotate(180 13 13)"/>
+    <path id="r10" transform="translate(1 0.6) scale(.8)" d="M5 10 10 7V25M16 12a5 5 0 0 1 10 0v7.5a5 5 0 0 1-10 0Z"/>
+    <path id="rJ" transform="translate(1 0.6) scale(.8)" d="M12 7H23M20 7V19C20 27 8 27 8 19"/>
+    <path id="rQ" transform="translate(1 0.6) scale(.8)" d="M23 15.5a8 9.5 0 1 1-16 0 8 9.5 0 1 1 16 0ZM16 19 24 26"/>
+    <path id="rK" transform="translate(1 0.6) scale(.8)" d="M8 6V25M23 6 9 18M15 13 24 25"/>
+
+    <!-- Portraits share the same oval frame and palette. -->
+    <g id="frame">
+      <path fill="#142237" d="M50 29a35 41 0 1 1 0 82 35 41 0 1 1 0-82"/>
+      <ellipse cx="50" cy="70" rx="32" ry="38" fill="#edb648"/>
+      <ellipse cx="50" cy="70" rx="29" ry="35" fill="#1e6865"/>
+      <path fill="#ffecac" d="m27 66 1.5 4 3.5 1-3.5 1-1.5 4-1.5-4-3.5-1 3.5-1Zm46 0 1.5 4 3.5 1-3.5 1-1.5 4-1.5-4-3.5-1 3.5-1Z"/>
+    </g>
+    <g id="jack" fill="#142237">
+      <use href="#frame"/>
+      <path d="M29 91Q39 85 37 66L35 53H65L67 66 62 70Q64 83 55 84L58 91Z"/>
+      <path fill="#ffda9d" d="M45 55H62V61L66 66 61 67V71H55Q57 74 61 74L59 79H51V85L38 79 44 71C36 68 39 61 45 64Z"/>
+      <path d="m52 61 8-2-1 3H52Zm3 1h3v3h-3Z"/>
+      <path d="M29 54Q31 39 49 40L68 50 66 57H32Z"/>
+      <path fill="#db3941" d="M31 53Q37 33 65 51L60 54Z"/>
+      <path fill="#fffcf1" stroke="#142237" stroke-width="1.8" d="M37 54Q37 32 24 31L27 38 23 37Q25 48 34 48L35 54Z"/>
+      <path fill="#edb648" d="M33 53 68 50V55L33 59Z"/>
+      <circle cx="37" cy="55" r="3.5"/>
+      <path d="M23 95 36 79 62 86 76 98 50 110Z"/>
+      <path fill="currentColor" d="M27 94 37 82 59 88 71 98 50 106Z"/>
+      <path fill="#fffcf1" d="M34 79 62 88 59 94 31 84Z"/>
+      <path fill="#edb648" d="m38 94 6 2-4 4-6-2Zm12 3 6 2-4 4-6-2Z"/>
+    </g>
+    <g id="queen" fill="#142237">
+      <use href="#frame"/>
+      <path d="M23 88Q32 86 32 61C32 36 68 36 68 61Q68 86 77 88L65 100H35Z"/>
+      <path fill="#ffda9d" d="M38 61 50 52 62 61Q62 75 55 78V82L63 86 50 99 37 86 45 82V78Q38 75 38 61"/>
+      <path d="m40 62 8 1v2h-6Zm20 0-8 1v2h6Z"/>
+      <path fill="#bd1d39" d="M46 72Q50 70 54 72Q50 77 46 72"/>
+      <path fill="#edb648" d="M36 55 31 39 43 46 50 33 57 46 69 39 64 55 50 51Z"/>
+      <path fill="currentColor" d="m50 40 4 6-4 4-4-4Z"/>
+      <path fill="#fffcf1" d="m36 68 3 7-3 4-3-4Zm28 0 3 7-3 4-3-4Z"/>
+      <path fill="currentColor" d="M24 91 37 83 50 96 63 83 76 91 50 109Z"/>
+      <path fill="none" stroke="#edb648" stroke-width="3" d="M31 87 50 104 69 87"/>
+      <circle fill="#fffcf1" cx="50" cy="96" r="4"/>
+    </g>
+    <g id="king" fill="#142237">
+      <use href="#frame"/>
+      <path d="M21 92 32 81V52H68V81L79 92 50 111Z"/>
+      <path fill="currentColor" d="M24 91 36 82 50 100 64 82 76 91 50 108Z"/>
+      <path fill="#edb648" d="M28 86 50 104 72 86 67 83 50 96 33 83Z"/>
+      <path fill="#ffda9d" d="M36 51H64L62 71 50 83 38 71Z"/>
+      <path d="m37 58 11 2v3L38 61Zm26 0-11 2v3L62 61ZM41 62h4v4h-4Zm14 0h4v4h-4Z"/>
+      <path d="M35 64 42 73Q47 67 50 70Q53 67 58 73L65 64 63 86 50 100 37 86Z"/>
+      <path fill="#ffda9d" d="M44 76 50 74 56 76Q50 81 44 76Z"/>
+      <path fill="#edb648" d="M34 55 28 36 40 44 50 32 60 44 72 36 66 55Z"/>
+      <path fill="currentColor" d="m50 38 5 7-5 5-5-5Zm-15 6 7 5h-5Zm30 0-7 5h5Z"/>
+      <path fill="#fffcf1" d="M34 52H66V55H34Z"/>
+      <path fill="#edb648" d="m43 83 4 3v5Zm14 0-4 3v5Z"/>
+    </g>
+    <g id="jester" fill="#142237">
+      <use href="#frame"/>
+      <path d="M29 56 50 42 71 56 65 79 50 92 35 79Z"/>
+      <path fill="#fffcf1" d="M33 59 50 52 67 59 61 78 50 86 39 78Z"/>
+      <path d="m37 61 11 3-4 5Zm26 0-11 3 4 5Z"/>
+      <path fill="#cc1c36" d="M41 72Q53 77 60 69Q53 86 41 72"/>
+      <path d="M28 61Q29 36 13 54Q19 27 42 42Q49 22 70 29L61 43Q83 29 88 55Q72 37 72 61L50 54Z"/>
+      <path fill="#cf2039" d="M31 57Q31 40 20 46Q39 28 50 52ZM52 52Q76 26 83 48Q71 39 69 57Z"/>
+      <path fill="#edb648" d="M44 43Q49 30 67 31L51 50Z"/>
+      <circle cx="13" cy="54" r="4" fill="#edb648"/>
+      <circle cx="70" cy="29" r="4" fill="#edb648"/>
+      <circle cx="88" cy="55" r="4" fill="#edb648"/>
+      <path fill="#cf2039" d="M25 92 36 80 50 90 64 80 75 92 50 110Z"/>
+      <path fill="#fffcf1" d="M26 80 50 87 74 80 65 97 58 89 50 104 42 89 35 97Z"/>
+    </g>
+    <path id="word" transform="translate(3 -1)" fill="none" stroke="#142237" stroke-width="3.5" stroke-linejoin="round"
+      d="M10 10H20M18 10V21C18 27 8 27 8 21M25 16a5 6 0 0 1 10 0v3a5 6 0 0 1-10 0ZM41 8V27M51 9 41 18M46 15 52 26M68 10H58V25H68M58 17H67M74 27V10H80a4.5 4.5 0 0 1 0 9H74M79 19 85 26"/>
+    <!-- Plain shapes, not a pattern: WebKit drops url() fills when a symbol is used from another file. -->
+    <svg id="weave" x="6" y="6" width="88" height="128">
+      <rect width="88" height="128" fill="#114644"/>
+      <path d="M-124 0 4 128M-108 0 20 128M-92 0 36 128M-76 0 52 128M-60 0 68 128M-44 0 84 128M-28 0 100 128M-12 0 116 128M4 0 -124 128M4 0 132 128M20 0 -108 128M20 0 148 128M36 0 -92 128M36 0 164 128M52 0 -76 128M52 0 180 128M68 0 -60 128M68 0 196 128M84 0 -44 128M84 0 212 128M100 0 -28 128M116 0 -12 128M132 0 4 128M148 0 20 128M164 0 36 128M180 0 52 128M196 0 68 128M212 0 84 128" stroke="#43987c" stroke-width="1.5"/>
+      <path d="M1 8l3-3 3 3-3 3ZM17 8l3-3 3 3-3 3ZM33 8l3-3 3 3-3 3ZM49 8l3-3 3 3-3 3ZM65 8l3-3 3 3-3 3ZM81 8l3-3 3 3-3 3ZM1 24l3-3 3 3-3 3ZM17 24l3-3 3 3-3 3ZM33 24l3-3 3 3-3 3ZM49 24l3-3 3 3-3 3ZM65 24l3-3 3 3-3 3ZM81 24l3-3 3 3-3 3ZM1 40l3-3 3 3-3 3ZM17 40l3-3 3 3-3 3ZM33 40l3-3 3 3-3 3ZM49 40l3-3 3 3-3 3ZM65 40l3-3 3 3-3 3ZM81 40l3-3 3 3-3 3ZM1 56l3-3 3 3-3 3ZM17 56l3-3 3 3-3 3ZM33 56l3-3 3 3-3 3ZM49 56l3-3 3 3-3 3ZM65 56l3-3 3 3-3 3ZM81 56l3-3 3 3-3 3ZM1 72l3-3 3 3-3 3ZM17 72l3-3 3 3-3 3ZM33 72l3-3 3 3-3 3ZM49 72l3-3 3 3-3 3ZM65 72l3-3 3 3-3 3ZM81 72l3-3 3 3-3 3ZM1 88l3-3 3 3-3 3ZM17 88l3-3 3 3-3 3ZM33 88l3-3 3 3-3 3ZM49 88l3-3 3 3-3 3ZM65 88l3-3 3 3-3 3ZM81 88l3-3 3 3-3 3ZM1 104l3-3 3 3-3 3ZM17 104l3-3 3 3-3 3ZM33 104l3-3 3 3-3 3ZM49 104l3-3 3 3-3 3ZM65 104l3-3 3 3-3 3ZM81 104l3-3 3 3-3 3ZM1 120l3-3 3 3-3 3ZM17 120l3-3 3 3-3 3ZM33 120l3-3 3 3-3 3ZM49 120l3-3 3 3-3 3ZM65 120l3-3 3 3-3 3ZM81 120l3-3 3 3-3 3Z" fill="#8ad9a6"/>
+    </svg>
+    <path id="star" d="M0-22 4-9 12-12 9-4 18 0 9 4 12 12 4 9 0 22-4 9-12 12-9 4-18 0-9-4-12-12-4-9Z"/>
+
+    <g id="rankA" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#rA"/><use href="#rA" transform="rotate(180 50 70)"/></g>
+    <g id="rank2" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r2"/><use href="#r2" transform="rotate(180 50 70)"/></g>
+    <g id="rank3" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r3"/><use href="#r3" transform="rotate(180 50 70)"/></g>
+    <g id="rank4" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r4"/><use href="#r4" transform="rotate(180 50 70)"/></g>
+    <g id="rank5" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r5"/><use href="#r5" transform="rotate(180 50 70)"/></g>
+    <g id="rank6" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r6"/><use href="#r6" transform="rotate(180 50 70)"/></g>
+    <g id="rank7" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r7"/><use href="#r7" transform="rotate(180 50 70)"/></g>
+    <g id="rank8" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r8"/><use href="#r8" transform="rotate(180 50 70)"/></g>
+    <g id="rank9" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#r9"/><use href="#r9" transform="rotate(180 50 70)"/></g>
+    <g id="rank10" fill="none" stroke="currentColor" stroke-width="3.9" stroke-linejoin="round"><use href="#r10"/><use href="#r10" transform="rotate(180 50 70)"/></g>
+    <g id="rankJ" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#rJ"/><use href="#rJ" transform="rotate(180 50 70)"/></g>
+    <g id="rankQ" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#rQ"/><use href="#rQ" transform="rotate(180 50 70)"/></g>
+    <g id="rankK" fill="none" stroke="currentColor" stroke-width="4.4" stroke-linejoin="round"><use href="#rK"/><use href="#rK" transform="rotate(180 50 70)"/></g>
+
+    <use id="cornerS" href="#pipS" transform="translate(13 30.5) scale(.72)"/>
+    <g id="faceS"><use href="#paper"/><use href="#cornerS"/><use href="#cornerS" transform="rotate(180 50 70)"/></g>
+    <use id="pipS" href="#S" transform="scale(.78)"/>
+    <g id="twoS"><use href="#pipS" x="50" y="24"/></g>
+    <g id="fourS"><use href="#pipS" x="32" y="24"/><use href="#pipS" x="68" y="24"/></g>
+    <g id="sixS"><use href="#fourS"/><use href="#pipS" x="32" y="70"/><use href="#pipS" x="68" y="70"/></g>
+    <g id="eightS"><use href="#fourS"/><use href="#pipS" x="32" y="55"/><use href="#pipS" x="68" y="55"/></g>
+    <g id="tenS"><use href="#eightS"/><use href="#pipS" x="50" y="39"/></g>
+
+    <use id="cornerH" href="#pipH" transform="translate(13 30.5) scale(.72)"/>
+    <g id="faceH"><use href="#paper"/><use href="#cornerH"/><use href="#cornerH" transform="rotate(180 50 70)"/></g>
+    <use id="pipH" href="#H" transform="scale(.78)"/>
+    <g id="twoH"><use href="#pipH" x="50" y="24"/></g>
+    <g id="fourH"><use href="#pipH" x="32" y="24"/><use href="#pipH" x="68" y="24"/></g>
+    <g id="sixH"><use href="#fourH"/><use href="#pipH" x="32" y="70"/><use href="#pipH" x="68" y="70"/></g>
+    <g id="eightH"><use href="#fourH"/><use href="#pipH" x="32" y="55"/><use href="#pipH" x="68" y="55"/></g>
+    <g id="tenH"><use href="#eightH"/><use href="#pipH" x="50" y="39"/></g>
+
+    <use id="cornerD" href="#pipD" transform="translate(13 30.5) scale(.72)"/>
+    <g id="faceD"><use href="#paper"/><use href="#cornerD"/><use href="#cornerD" transform="rotate(180 50 70)"/></g>
+    <use id="pipD" href="#D" transform="scale(.78)"/>
+    <g id="twoD"><use href="#pipD" x="50" y="24"/></g>
+    <g id="fourD"><use href="#pipD" x="32" y="24"/><use href="#pipD" x="68" y="24"/></g>
+    <g id="sixD"><use href="#fourD"/><use href="#pipD" x="32" y="70"/><use href="#pipD" x="68" y="70"/></g>
+    <g id="eightD"><use href="#fourD"/><use href="#pipD" x="32" y="55"/><use href="#pipD" x="68" y="55"/></g>
+    <g id="tenD"><use href="#eightD"/><use href="#pipD" x="50" y="39"/></g>
+
+    <use id="cornerC" href="#pipC" transform="translate(13 30.5) scale(.72)"/>
+    <g id="faceC"><use href="#paper"/><use href="#cornerC"/><use href="#cornerC" transform="rotate(180 50 70)"/></g>
+    <use id="pipC" href="#C" transform="scale(.78)"/>
+    <g id="twoC"><use href="#pipC" x="50" y="24"/></g>
+    <g id="fourC"><use href="#pipC" x="32" y="24"/><use href="#pipC" x="68" y="24"/></g>
+    <g id="sixC"><use href="#fourC"/><use href="#pipC" x="32" y="70"/><use href="#pipC" x="68" y="70"/></g>
+    <g id="eightC"><use href="#fourC"/><use href="#pipC" x="32" y="55"/><use href="#pipC" x="68" y="55"/></g>
+    <g id="tenC"><use href="#eightC"/><use href="#pipC" x="50" y="39"/></g>
+    <!-- Pixel art on a four-unit grid. -->
+    <g id="arcade-rim">
+      <path fill="#6652cb" d="M8 8H92V16H88V12H12V16H8ZM8 24H12V52H8ZM88 24H92V52H88Z"/>
+      <path fill="#ff5488" d="M8 16H16V24H8ZM84 16H92V24H84ZM8 56H12V64H8ZM88 56H92V64H88Z"/>
+      <path fill="#ffde67" d="M48 16H52V20H56V24H52V28H48V24H44V20H48ZM20 36H24V40H20ZM76 36H80V40H76Z"/>
+      <path fill="#67e5fd" d="M28 20H32V24H28ZM68 20H72V24H68ZM36 32H40V36H36ZM60 32H64V36H60Z"/>
+    </g>
+    <g id="traces" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M9 49V9H30L38 17H62L70 9H91V49M14 37V15H26L34 23V32L22 44V55M86 37V15H74L66 23V32L78 44V55"/>
+      <path d="M9 55V62L17 70M91 55V62L83 70M50 17V38M42 25V35L31 46M58 25V35L69 46"/>
+      <circle cx="22" cy="55" r="3"/><circle cx="78" cy="55" r="3"/>
+      <circle cx="50" cy="38" r="3"/>
+      <path stroke-width="4" d="M20 21V30M80 21V30M44 10H56"/>
+    </g>
+    <g id="mask-half">
+      <path fill="#351663" stroke="#fd4c94" stroke-width="2" d="M50 44 38 41 13 24 20 60 15 79 32 91 50 109"/>
+      <path fill="#fe458a" d="M18 32 36 45 26 56ZM20 79 35 83 46 99Z"/>
+      <path fill="#ffedc1" d="M50 47 39 44 23 62 37 58 45 73 50 80ZM23 77 35 79 44 91 50 86V98L46 96 37 83Z"/>
+      <path fill="#55fff1" d="M23 65 36 68 42 76 29 73Z"/>
+      <path fill="#a82ccb" d="M50 49 43 53 50 66ZM50 70 46 78 50 86Z"/>
+      <path fill="none" stroke="#ffcb44" stroke-width="2" d="M12 89 23 97V114M30 98V108L39 117V127"/>
+      <circle cx="23" cy="115" r="3" fill="#ffcb44"/>
+    </g>
+  </defs>
+
+  <symbol id="AS" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rankA"/><use href="#S" transform="translate(50 70) scale(2.6)"/>
+  </symbol>
+  <symbol id="2S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank2"/><use href="#twoS"/><use href="#twoS" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="3S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank3"/><use href="#twoS"/><use href="#twoS" transform="rotate(180 50 70)"/><use href="#pipS" x="50" y="70"/>
+  </symbol>
+  <symbol id="4S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank4"/><use href="#fourS"/><use href="#fourS" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="5S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank5"/><use href="#fourS"/><use href="#fourS" transform="rotate(180 50 70)"/><use href="#pipS" x="50" y="70"/>
+  </symbol>
+  <symbol id="6S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank6"/><use href="#sixS"/><use href="#fourS" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="7S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank7"/><use href="#sixS"/><use href="#fourS" transform="rotate(180 50 70)"/><use href="#pipS" x="50" y="47"/>
+  </symbol>
+  <symbol id="8S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank8"/><use href="#sixS"/><use href="#fourS" transform="rotate(180 50 70)"/><use href="#pipS" x="50" y="47"/><use href="#pipS" transform="translate(50 93) rotate(180)"/>
+  </symbol>
+  <symbol id="9S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank9"/><use href="#eightS"/><use href="#eightS" transform="rotate(180 50 70)"/><use href="#pipS" x="50" y="70"/>
+  </symbol>
+  <symbol id="10S" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rank10"/><use href="#tenS"/><use href="#tenS" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="JS" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rankJ"/><use href="#jack"/>
+  </symbol>
+  <symbol id="QS" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rankQ"/><use href="#queen"/>
+  </symbol>
+  <symbol id="KS" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceS"/><use href="#rankK"/><use href="#king"/>
+  </symbol>
+
+  <symbol id="AH" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rankA"/><use href="#H" transform="translate(50 70) scale(2.6)"/>
+  </symbol>
+  <symbol id="2H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank2"/><use href="#twoH"/><use href="#twoH" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="3H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank3"/><use href="#twoH"/><use href="#twoH" transform="rotate(180 50 70)"/><use href="#pipH" x="50" y="70"/>
+  </symbol>
+  <symbol id="4H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank4"/><use href="#fourH"/><use href="#fourH" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="5H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank5"/><use href="#fourH"/><use href="#fourH" transform="rotate(180 50 70)"/><use href="#pipH" x="50" y="70"/>
+  </symbol>
+  <symbol id="6H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank6"/><use href="#sixH"/><use href="#fourH" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="7H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank7"/><use href="#sixH"/><use href="#fourH" transform="rotate(180 50 70)"/><use href="#pipH" x="50" y="47"/>
+  </symbol>
+  <symbol id="8H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank8"/><use href="#sixH"/><use href="#fourH" transform="rotate(180 50 70)"/><use href="#pipH" x="50" y="47"/><use href="#pipH" transform="translate(50 93) rotate(180)"/>
+  </symbol>
+  <symbol id="9H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank9"/><use href="#eightH"/><use href="#eightH" transform="rotate(180 50 70)"/><use href="#pipH" x="50" y="70"/>
+  </symbol>
+  <symbol id="10H" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rank10"/><use href="#tenH"/><use href="#tenH" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="JH" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rankJ"/><use href="#jack"/>
+  </symbol>
+  <symbol id="QH" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rankQ"/><use href="#queen"/>
+  </symbol>
+  <symbol id="KH" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceH"/><use href="#rankK"/><use href="#king"/>
+  </symbol>
+
+  <symbol id="AD" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rankA"/><use href="#D" transform="translate(50 70) scale(2.6)"/>
+  </symbol>
+  <symbol id="2D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank2"/><use href="#twoD"/><use href="#twoD" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="3D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank3"/><use href="#twoD"/><use href="#twoD" transform="rotate(180 50 70)"/><use href="#pipD" x="50" y="70"/>
+  </symbol>
+  <symbol id="4D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank4"/><use href="#fourD"/><use href="#fourD" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="5D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank5"/><use href="#fourD"/><use href="#fourD" transform="rotate(180 50 70)"/><use href="#pipD" x="50" y="70"/>
+  </symbol>
+  <symbol id="6D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank6"/><use href="#sixD"/><use href="#fourD" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="7D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank7"/><use href="#sixD"/><use href="#fourD" transform="rotate(180 50 70)"/><use href="#pipD" x="50" y="47"/>
+  </symbol>
+  <symbol id="8D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank8"/><use href="#sixD"/><use href="#fourD" transform="rotate(180 50 70)"/><use href="#pipD" x="50" y="47"/><use href="#pipD" transform="translate(50 93) rotate(180)"/>
+  </symbol>
+  <symbol id="9D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank9"/><use href="#eightD"/><use href="#eightD" transform="rotate(180 50 70)"/><use href="#pipD" x="50" y="70"/>
+  </symbol>
+  <symbol id="10D" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rank10"/><use href="#tenD"/><use href="#tenD" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="JD" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rankJ"/><use href="#jack"/>
+  </symbol>
+  <symbol id="QD" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rankQ"/><use href="#queen"/>
+  </symbol>
+  <symbol id="KD" viewBox="0 0 100 140" color="#c71936" fill="currentColor">
+    <use href="#faceD"/><use href="#rankK"/><use href="#king"/>
+  </symbol>
+
+  <symbol id="AC" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rankA"/><use href="#C" transform="translate(50 70) scale(2.6)"/>
+  </symbol>
+  <symbol id="2C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank2"/><use href="#twoC"/><use href="#twoC" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="3C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank3"/><use href="#twoC"/><use href="#twoC" transform="rotate(180 50 70)"/><use href="#pipC" x="50" y="70"/>
+  </symbol>
+  <symbol id="4C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank4"/><use href="#fourC"/><use href="#fourC" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="5C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank5"/><use href="#fourC"/><use href="#fourC" transform="rotate(180 50 70)"/><use href="#pipC" x="50" y="70"/>
+  </symbol>
+  <symbol id="6C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank6"/><use href="#sixC"/><use href="#fourC" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="7C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank7"/><use href="#sixC"/><use href="#fourC" transform="rotate(180 50 70)"/><use href="#pipC" x="50" y="47"/>
+  </symbol>
+  <symbol id="8C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank8"/><use href="#sixC"/><use href="#fourC" transform="rotate(180 50 70)"/><use href="#pipC" x="50" y="47"/><use href="#pipC" transform="translate(50 93) rotate(180)"/>
+  </symbol>
+  <symbol id="9C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank9"/><use href="#eightC"/><use href="#eightC" transform="rotate(180 50 70)"/><use href="#pipC" x="50" y="70"/>
+  </symbol>
+  <symbol id="10C" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rank10"/><use href="#tenC"/><use href="#tenC" transform="rotate(180 50 70)"/>
+  </symbol>
+  <symbol id="JC" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rankJ"/><use href="#jack"/>
+  </symbol>
+  <symbol id="QC" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rankQ"/><use href="#queen"/>
+  </symbol>
+  <symbol id="KC" viewBox="0 0 100 140" color="#142237" fill="currentColor">
+    <use href="#faceC"/><use href="#rankK"/><use href="#king"/>
+  </symbol>
+
+  <symbol id="joker" viewBox="0 0 100 140">
+    <use href="#paper"/><use href="#word"/><use href="#word" transform="rotate(180 50 70)"/>
+    <use href="#jester" transform="translate(0 3)"/>
+  </symbol>
+  <symbol id="back" viewBox="0 0 100 140">
+    <use href="#paper"/>
+    <use href="#weave"/>
+    <rect x="5" y="5" width="90" height="130" rx="3" fill="none" stroke="#114644" stroke-width="2"/>
+    <rect x="8" y="8" width="84" height="124" rx="2" fill="none" stroke="#ffedb9" stroke-width="1.5"/>
+    <g transform="translate(50 70)">
+      <path d="M0-40 31 0 0 40-31 0Z" fill="#114644" stroke="#ffedb9" stroke-width="2"/>
+      <path d="M0-34 26 0 0 34-26 0Z" fill="#142237" stroke="#8ad9a6" stroke-width="2"/>
+      <use href="#star" fill="#ffedb9"/>
+      <use href="#star" fill="#1e6865" transform="scale(.55)"/>
+    </g>
+  </symbol>
+
+  <symbol id="back-arcade" viewBox="0 0 100 140">
+    <use href="#paper"/>
+    <rect x="4" y="4" width="92" height="132" rx="3" fill="#171333"/>
+    <use href="#arcade-rim"/><use href="#arcade-rim" transform="rotate(180 50 70)"/>
+    <!-- A little robot with a glass visor and spring antenna. -->
+    <path fill="#ff5488" d="M44 36H56V48H44ZM12 64H20V80H12ZM80 64H88V80H80Z"/>
+    <path fill="#27aeae" d="M48 48H52V56H48ZM20 60H80V88H72V92H28V88H20ZM28 92H40V96H28ZM60 92H72V96H60Z"/>
+    <path fill="#7cffb2" d="M28 52H72V56H76V60H80V80H76V84H24V80H20V60H24V56H28Z"/>
+    <path fill="#171333" d="M28 64H32V60H68V64H72V76H68V80H32V76H28Z"/>
+    <path fill="#ffde67" d="M36 64H44V76H36ZM56 64H64V76H56Z"/>
+    <path fill="#fffbd7" d="M28 56H44V60H28ZM44 36H48V40H44ZM36 64H40V68H36ZM56 64H60V68H56Z"/>
+  </symbol>
+
+  <symbol id="back-sunset" viewBox="0 0 100 140">
+    <use href="#paper"/>
+    <rect x="4" y="4" width="92" height="132" rx="3" fill="#241746"/>
+    <path fill="#492579" d="M8 8H92V132H8Z"/>
+    <path fill="#8b359a" d="M8 36H92V104H8Z"/>
+    <path fill="#f35a8c" d="M8 56H92V84H8Z"/>
+    <path fill="#ffe783" d="M36 32H64V36H72V44H76V48H24V44H28V36H36Z"/>
+    <path fill="#ffab61" d="M24 48H76V52H24ZM24 56H76V64H24ZM28 68H72V72H28Z"/>
+    <path fill="#fff4cc" d="M16 20H20V24H16ZM32 16H36V20H32ZM72 16H76V20H80V24H76V28H72V24H68V20H72ZM84 40H88V44H84Z"/>
+    <path fill="#512479" d="M8 60H20V56H28V60H32V64H36V68H40V72H60V68H68V64H72V60H84V56H92V92H8Z"/>
+    <path fill="#21153f" d="M8 44H12V52H16V60H20V64H24V68H28V72H36V76H64V72H68V68H76V64H80V56H84V52H92V84H8Z"/>
+    <path fill="#f66a96" d="M8 80H92V88H8ZM16 92H44V96H16ZM60 92H84V96H60ZM36 100H68V104H36ZM40 108H60V112H40ZM44 116H52V120H44Z"/>
+    <path fill="#ffdc79" d="M36 80H68V84H36ZM32 88H60V92H32ZM44 96H64V100H44ZM40 104H52V108H40Z"/>
+    <path fill="#21153f" d="M8 88H20V96H32V100H24V104H36V108H28V112H40V116H32V120H44V124H64V120H72V116H64V112H76V108H68V104H80V100H72V96H88V88H92V132H8Z"/>
+  </symbol>
+
+  <symbol id="back-circuit" viewBox="0 0 100 140">
+    <use href="#paper"/>
+    <rect x="4" y="4" width="92" height="132" rx="3" fill="#09152c"/>
+    <use href="#traces" color="#27ecff"/>
+    <use href="#traces" color="#fe40bd" transform="rotate(180 50 70)"/>
+    <path fill="#352465" stroke="#b48bff" stroke-width="2" d="M50 44 76 70 50 96 24 70Z"/>
+    <path fill="#27ecff" d="M29 70 50 49 71 70H63L50 57 37 70Z"/>
+    <path fill="#fe40bd" d="M29 70 50 91 71 70H63L50 83 37 70Z"/>
+    <path fill="#edfffe" d="M50 62 58 70 50 78 42 70Z"/>
+  </symbol>
+
+  <symbol id="back-kitsune" viewBox="0 0 100 140">
+    <use href="#paper"/>
+    <rect x="4" y="4" width="92" height="132" rx="3" fill="#190c32"/>
+    <path fill="#ff426e" d="M9 10H32L38 16H9ZM91 10H68L62 16H91ZM9 124H32L38 130H9ZM91 124H68L62 130H91Z"/>
+    <path fill="#ffcb44" d="M50 9 61 24 50 39 39 24ZM50 114 56 122 50 130 44 122Z"/>
+    <path fill="#190c32" d="M50 15 55 24 50 33 45 24Z"/>
+    <use href="#mask-half"/><use href="#mask-half" transform="translate(100 0) scale(-1 1)"/>
+    <path fill="#fd4c94" d="M43 91 50 88 57 91 50 96Z"/>
+  </symbol>
+</svg>

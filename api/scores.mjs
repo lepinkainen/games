@@ -12,6 +12,8 @@ const BOARDS = {
   snake: { high: true, min: 1, max: 397, step: 1 },
   blocks: { high: true, min: 100, max: 5000000, step: 100 },
   fifteen: { min: 20, max: 9999 },
+  "solitaire-1": { min: 52, max: 9999 }, // the suffix is the draw count
+  "solitaire-3": { min: 52, max: 9999 },
 };
 for (let n = 3; n <= 8; n++) BOARDS[`hanoi-${n}`] = { min: 2 ** n - 1, max: 9999 };
 

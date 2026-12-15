@@ -105,6 +105,11 @@ test("validation rejects bad input without touching Redis", async () => {
     { board: "hanoi-3", name: "AAA", score: 6, time: 1 },
     { board: "hanoi-8", name: "AAA", score: 254, time: 1 },
     { board: "hanoi-9", name: "AAA", score: 600, time: 1 },
+    { board: "solitaire-1", name: "AAA", score: 51, time: 1 },
+    { board: "solitaire-3", name: "AAA", score: 51, time: 1 },
+    { board: "solitaire-1", name: "AAA", score: 10000, time: 1 },
+    { board: "solitaire-3", name: "AAA", score: 100 },
+    { board: "solitaire-2", name: "AAA", score: 100, time: 1 },
   ];
   for (const c of cases) assert.equal((await post(c)).status, 400, JSON.stringify(c));
   for (const raw of ["", "{", "null", "[]", "5", '"x"']) assert.equal((await post(null, { raw })).status, 400, raw);
@@ -114,7 +119,7 @@ test("validation rejects bad input without touching Redis", async () => {
 });
 
 test("accepts the boundary values", async () => {
-  for (const [b, s, t] of [["snake", 1], ["snake", 397], ["blocks", 100], ["blocks", 5000000], ["fifteen", 20, 0], ["fifteen", 9999, 86399], ["hanoi-3", 7, 0], ["hanoi-8", 255, 1]]) {
+  for (const [b, s, t] of [["snake", 1], ["snake", 397], ["blocks", 100], ["blocks", 5000000], ["fifteen", 20, 0], ["fifteen", 9999, 86399], ["hanoi-3", 7, 0], ["hanoi-8", 255, 1], ["solitaire-1", 52, 0], ["solitaire-1", 9999, 86399], ["solitaire-3", 52, 0], ["solitaire-3", 9999, 86399]]) {
     assert.equal((await submit(b, "AAA", s, t)).status, 200, `${b} ${s}`);
   }
 });
@@ -157,6 +162,13 @@ test("fewer-moves ordering with time tiebreak, then earliest", async () => {
   assert.equal(r3.rank, 1);
   assert.equal(r3.scores[1].name, "EEE");
   assert.equal(r2.rank, 1);
+  // the two solitaire draw modes are separate boards
+  await submit("solitaire-1", "AAA", 120, 50);
+  await submit("solitaire-1", "BBB", 110, 400);
+  const s1 = await (await submit("solitaire-1", "CCC", 120, 40)).json();
+  assert.deepEqual(s1.scores.map((s) => s.name), ["BBB", "CCC", "AAA"]);
+  const s3 = await (await submit("solitaire-3", "DDD", 200, 40)).json();
+  assert.deepEqual(s3.scores, [{ name: "DDD", score: 200, time: 40 }]);
 });
 
 test("trims to 10, rank null when it does not make it", async () => {

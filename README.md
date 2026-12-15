@@ -9,6 +9,27 @@ Small browser games, one self-contained folder each. Static site, vanilla JS, no
 3. Link the shared base explicitly: `<link rel="stylesheet" href="/static/common.css" />`, and the favicon `/static/favicon.svg`.
 4. Keep game scripts and assets inside the game's folder.
 
+## Shared playing cards
+
+Preview the deck at [/static/cards.html](/static/cards.html) on the running site.
+Each card is a symbol in one SVG sprite. Use the rank (`A`, `2` through `10`, `J`, `Q`, `K`)
+followed by the suit (`S`, `H`, `D`, `C`), or use `joker`.
+
+The [card backs](/static/cards.html#card-backs) are `back` (Emerald, the default),
+`back-arcade`, `back-sunset`, `back-circuit` and `back-kitsune`. Include
+`/static/card-backs.js` to iterate over `cardBacks` as `[id, label]` pairs and
+call `preferredCardBack()` to read the player's choice. Solitaire's **Backs**
+button saves the symbol ID under `card-back` in local storage.
+
+```html
+<svg viewBox="0 0 100 140" width="80" role="img" aria-label="10 of hearts">
+  <use href="/static/cards.svg#10H" />
+</svg>
+```
+
+For a labelled game button, set `aria-hidden="true"` and `pointer-events: none` on
+the SVG so the button handles interaction and announces the card.
+
 ## Build and run locally
 
 ```sh
