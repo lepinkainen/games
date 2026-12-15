@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fifteen Puzzle</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.5rem 0;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      #board {
+        display: grid;
+        grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+        gap: 6px;
+        width: 100%;
+        max-width: 400px;
+        aspect-ratio: 1;
+        margin: 0 auto;
+        padding: 6px;
+        border: 2px solid var(--line);
+        border-radius: 4px;
+        background: #0d0f14;
+      }
+      .tile {
+        padding: 0;
+        min-height: 0;
+        font-size: clamp(1.25rem, 8vw, 2rem);
+        font-weight: bold;
+        touch-action: manipulation;
+      }
+      .tile.home {
+        color: var(--accent);
+      }
+      #board.won .tile {
+        border-color: var(--accent);
+        cursor: default;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .tile {
+          transition: background-color 0.15s, border-color 0.15s;
+        }
+      }
+      #status {
+        min-height: 3em;
+        margin: 0.5rem 0;
+        color: var(--warn);
+      }
+      .buttons {
+        display: flex;
+        gap: 0.75rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <h1>Fifteen Puzzle</h1>
+        <a href="/">All games</a>
+      </div>
+      <div class="scores">
+        <span>Moves <b id="moves">0</b></span>
+        <span>Time <b id="time">0:00</b></span>
+        <span>Best <b id="best">-</b></span>
+      </div>
+      <div id="board" role="group" aria-label="Fifteen puzzle board"></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="new" type="button">New game</button>
+      </div>
+      <p>Click a tile in the gap's row or column to slide it, or use the arrow keys to move a tile into the gap in that direction. The timer starts on your first move.</p>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const tiles = Array.from({ length: 15 }, (_, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tile";
+        b.textContent = i + 1;
+        b.addEventListener("click", () => slide(board.indexOf(i + 1)));
+        $("board").append(b);
+        return b;
+      });
+      let board, moves, started, timer, won, best = 0;
+
+      try { best = Number(localStorage.getItem("fifteen-best")) || 0; } catch (e) {}
+
+      function say(msg) { $("status").textContent = msg; }
+
+      const isSolved = (b) => b.every((v, i) => v === (i + 1) % 16);
+
+      function solvable(b) {
+        const t = b.filter(Boolean);
+        let inv = 0;
+        for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) if (t[i] > t[j]) inv++;
+        const rowFromBottom = 4 - Math.floor(b.indexOf(0) / 4);
+        return (inv + rowFromBottom) % 2 === 1; // 4-wide board: solved state has inv 0, row 1
+      }
+
+      function shuffle() {
+        do {
+          const b = Array.from({ length: 16 }, (_, i) => i);
+          for (let i = 15; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [b[i], b[j]] = [b[j], b[i]];
+          }
+          if (!solvable(b)) { // swapping two tiles flips parity
+            const [x, y] = b.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+            [b[x], b[y]] = [b[y], b[x]];
+          }
+          board = b;
+        } while (isSolved(board));
+      }
+
+      function newGame() {
+        clearInterval(timer);
+        shuffle();
+        moves = 0;
+        started = won = false;
+        say("");
+        $("time").textContent = "0:00";
+        render();
+      }
+
+      function elapsed() {
+        const s = Math.floor((Date.now() - started) / 1000);
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function render() {
+        $("moves").textContent = moves;
+        $("best").textContent = best || "-";
+        $("board").classList.toggle("won", won);
+        const focused = tiles.includes(document.activeElement) ? document.activeElement : null;
+        const ordered = [];
+        board.forEach((v, i) => {
+          if (!v) return;
+          const el = tiles[v - 1], r = Math.floor(i / 4), c = i % 4;
+          el.style.gridArea = `${r + 1} / ${c + 1}`;
+          el.classList.toggle("home", v === i + 1);
+          el.setAttribute("aria-label", `Tile ${v}, row ${r + 1} column ${c + 1}${v === i + 1 ? ", in place" : ""}`);
+          ordered.push(el);
+        });
+        $("board").append(...ordered); // DOM order follows the board for tab/reading order
+        if (focused) focused.focus(); // re-appending drops focus in some browsers
+      }
+
+      function slide(i) {
+        if (won) return;
+        const g = board.indexOf(0);
+        const sameRow = Math.floor(i / 4) === Math.floor(g / 4), sameCol = i % 4 === g % 4;
+        if (i === g || !(sameRow || sameCol)) return say("That tile is not in line with the gap.");
+        const d = (sameRow ? 1 : 4) * Math.sign(i - g);
+        for (let p = g; p !== i; p += d) board[p] = board[p + d];
+        board[i] = 0;
+        moves++;
+        if (!started) {
+          started = Date.now();
+          timer = setInterval(() => { $("time").textContent = elapsed(); }, 250);
+        }
+        say("");
+        if (isSolved(board)) {
+          won = true;
+          clearInterval(timer);
+          $("time").textContent = elapsed();
+          let msg = `Solved in ${moves} moves, ${elapsed()}.`;
+          if (!best || moves < best) {
+            best = moves;
+            msg += " New best!";
+            try { localStorage.setItem("fifteen-best", best); } catch (e) {}
+          }
+          say(msg);
+          render();
+          $("new").focus();
+          return;
+        }
+        render();
+      }
+
+      const ARROWS = { ArrowLeft: [0, 1], ArrowRight: [0, -1], ArrowUp: [1, 0], ArrowDown: [-1, 0] };
+      document.addEventListener("keydown", (e) => {
+        const d = ARROWS[e.key];
+        if (!d || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        // the tile moving in the arrow's direction sits on the opposite side of the gap
+        const g = board.indexOf(0), r = Math.floor(g / 4) + d[0], c = (g % 4) + d[1];
+        if (r >= 0 && r < 4 && c >= 0 && c < 4) slide(r * 4 + c);
+      });
+
+      $("new").addEventListener("click", newGame);
+      newGame();
+    </script>
+  </body>
+</html>

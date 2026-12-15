@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Towers of Hanoi</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.5rem 0;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      label {
+        display: inline-block;
+        margin: 0.25rem 0 0.5rem;
+      }
+      select {
+        font: inherit;
+        color: var(--text);
+        background: var(--panel);
+        border: 2px solid var(--line);
+        border-radius: 4px;
+        min-height: 44px;
+        padding: 0 0.5rem;
+      }
+      .pegs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.5rem;
+      }
+      .peg {
+        position: relative;
+        display: flex;
+        flex-direction: column-reverse;
+        align-items: center;
+        height: 15rem;
+        padding: 0 0 0.5rem;
+        overflow: hidden;
+      }
+      .peg::before {
+        content: "";
+        position: absolute;
+        bottom: 0;
+        width: 8px;
+        height: 100%;
+        background: var(--line);
+      }
+      .peg[aria-pressed="true"] {
+        border-color: var(--warn);
+      }
+      .disc {
+        position: relative;
+        height: 1.5rem;
+        margin-top: 2px;
+        border-radius: 4px;
+        color: #14161c;
+        font-size: 0.8rem;
+        line-height: 1.5rem;
+        text-align: center;
+      }
+      .disc.lifted {
+        outline: 3px solid var(--warn);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .peg {
+          transition: border-color 0.15s;
+        }
+        .disc.lifted {
+          transform: translateY(-6px);
+          transition: transform 0.15s;
+        }
+      }
+      #status {
+        min-height: 3em;
+        margin: 0.5rem 0;
+        color: var(--warn);
+      }
+      .buttons {
+        display: flex;
+        gap: 0.75rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <h1>Towers of Hanoi</h1>
+        <a href="/">All games</a>
+      </div>
+      <div class="scores">
+        <span>Moves <b id="moves">0</b></span>
+        <span>Minimum <b id="min">0</b></span>
+        <span>Best <b id="best">-</b></span>
+      </div>
+      <label>Discs <select id="discs"></select></label>
+      <div class="pegs" id="pegs">
+        <button type="button" class="peg"></button>
+        <button type="button" class="peg"></button>
+        <button type="button" class="peg"></button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="undo" type="button">Undo</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+      <p>Click a peg to lift its top disc, then click another peg to drop it. Keys 1, 2, 3 pick pegs. Undo counts as a move.</p>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const pegEls = [...document.querySelectorAll(".peg")];
+      const NAMES = ["Left", "Middle", "Right"];
+      let n, pegs, sel, moves, history, won;
+
+      function getBest() {
+        try { return Number(localStorage.getItem("hanoi-best-" + n)) || 0; } catch (e) { return 0; }
+      }
+
+      function say(msg) { $("status").textContent = msg; }
+
+      function reset() {
+        n = Number($("discs").value);
+        pegs = [Array.from({ length: n }, (_, i) => n - i), [], []];
+        sel = null;
+        moves = 0;
+        history = [];
+        won = false;
+        say("Pick a peg to lift its top disc.");
+        draw();
+      }
+
+      function draw() {
+        $("moves").textContent = moves;
+        $("min").textContent = 2 ** n - 1;
+        $("best").textContent = getBest() || "-";
+        $("undo").disabled = !history.length;
+        pegEls.forEach((el, i) => {
+          const p = pegs[i];
+          el.replaceChildren(...p.map((d, j) => {
+            const disc = document.createElement("div");
+            disc.className = "disc" + (sel === i && j === p.length - 1 ? " lifted" : "");
+            disc.style.width = 20 + (d / n) * 80 + "%";
+            disc.style.background = `hsl(${(d - 1) * 40}, 70%, 65%)`;
+            disc.textContent = d;
+            return disc;
+          }));
+          el.setAttribute("aria-pressed", sel === i);
+          const desc = p.length ? `discs ${p.join(", ")} from bottom to top` : "empty";
+          el.setAttribute("aria-label", `${NAMES[i]} peg, ${desc}${sel === i ? ", top disc lifted" : ""}`);
+        });
+      }
+
+      function move(from, to) {
+        pegs[to].push(pegs[from].pop());
+        moves++;
+      }
+
+      function pick(i) {
+        if (won) return;
+        if (sel === null) {
+          if (!pegs[i].length) return say(`${NAMES[i]} peg is empty.`);
+          sel = i;
+          say(`Lifted disc ${pegs[i][pegs[i].length - 1]}. Pick a peg to drop it.`);
+        } else if (sel === i) {
+          sel = null;
+          say("Cancelled.");
+        } else {
+          const d = pegs[sel][pegs[sel].length - 1];
+          const top = pegs[i][pegs[i].length - 1];
+          if (top < d) return say(`Illegal: disc ${d} cannot go on smaller disc ${top}.`);
+          history.push([sel, i]);
+          move(sel, i);
+          sel = null;
+          if (pegs[2].length === n) {
+            won = true;
+            let msg = `Solved in ${moves} moves (minimum ${2 ** n - 1}).`;
+            if (!getBest() || moves < getBest()) {
+              msg += " New best!";
+              try { localStorage.setItem("hanoi-best-" + n, moves); } catch (e) {}
+            }
+            say(msg);
+          } else {
+            say(`Moved disc ${d} to the ${NAMES[i].toLowerCase()} peg.`);
+          }
+        }
+        draw();
+      }
+
+      function undo() {
+        if (!history.length) return;
+        const [from, to] = history.pop();
+        move(to, from); // counts as a move so bests stay honest
+        sel = null;
+        won = false;
+        say("Undid last move (counts as a move).");
+        draw();
+      }
+
+      for (let i = 3; i <= 8; i++) $("discs").add(new Option(i, i, false, i === 4));
+      pegEls.forEach((el, i) => el.addEventListener("click", () => pick(i)));
+      $("discs").addEventListener("change", reset);
+      $("undo").addEventListener("click", undo);
+      $("restart").addEventListener("click", reset);
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("select")) return;
+        if (["1", "2", "3"].includes(e.key)) pick(Number(e.key) - 1);
+      });
+
+      reset();
+    </script>
+  </body>
+</html>
