@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Minesweeper</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      main {
+        max-width: 72rem; /* room for the 30 columns of Expert */
+      }
+      .top,
+      .help {
+        max-width: 32rem;
+        margin-inline: auto;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.5rem 0;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      select {
+        font: inherit;
+        color: var(--text);
+        background: var(--panel);
+        border: 2px solid var(--line);
+        border-radius: 4px;
+        min-height: 44px;
+        padding: 0 0.5rem;
+      }
+      #flag[aria-pressed="true"] {
+        color: var(--bg);
+        background: var(--warn);
+        border-color: var(--warn);
+      }
+      #status {
+        min-height: 1.5em;
+        margin: 0.5rem 0;
+        color: var(--warn);
+      }
+      #scroller {
+        overflow-x: auto; /* large boards scroll sideways on phones */
+      }
+      #board {
+        display: grid;
+        grid-template-columns: repeat(var(--cols), minmax(30px, 36px));
+        justify-content: safe center;
+        gap: 2px;
+        padding: 4px;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      .row {
+        display: contents;
+      }
+      .cell {
+        aspect-ratio: 1;
+        min-height: 0;
+        padding: 0;
+        font-size: 1.125rem;
+        font-weight: bold;
+        line-height: 1;
+        background: #343b4d;
+        border-color: #4a5369;
+      }
+      .cell.flag {
+        color: var(--warn);
+      }
+      .cell.open {
+        background: #0d0f14;
+        border-color: #20242f;
+      }
+      .cell.mine {
+        color: var(--text);
+        background: #4d2630;
+      }
+      .cell.hit {
+        background: #c22f47;
+      }
+      .cell.wrong {
+        color: #ff7c8f;
+      }
+      .cell:focus-visible {
+        outline-offset: -2px;
+      }
+      .n1 { color: #7db4ff; }
+      .n2 { color: #7cffb2; }
+      .n3 { color: #ff8a8a; }
+      .n4 { color: #c9a3ff; }
+      .n5 { color: #ffb454; }
+      .n6 { color: #62e0e0; }
+      .n7 { color: #f5f5f5; }
+      .n8 { color: #b0b5c4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="top">
+        <div class="bar">
+          <h1>Minesweeper</h1>
+          <a href="/">All games</a>
+        </div>
+        <div class="scores">
+          <span>Mines <b id="mines">0</b></span>
+          <span>Time <b id="time">0:00</b></span>
+          <span>Best <b id="best">-</b></span>
+        </div>
+        <div class="buttons">
+          <select id="level" aria-label="Level" autocomplete="off">
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="expert">Expert</option>
+          </select>
+          <button id="new" type="button">New game</button>
+          <button id="flag" type="button" aria-pressed="false">Flag mode</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+      </div>
+      <div id="scroller"><div id="board" role="grid" aria-label="Minefield"></div></div>
+      <p class="help">Click to open a square; the first one is always safe. Right-click, long-press or use flag mode to flag a mine. Click a number with all its mines flagged to open the squares around it. Keys: arrows move, Enter opens, F flags.</p>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const LEVELS = {
+        beginner: { cols: 9, rows: 9, mines: 10 },
+        intermediate: { cols: 16, rows: 16, mines: 40 },
+        expert: { cols: 30, rows: 16, mines: 99 },
+      };
+      const FLAG = "⚑︎", MINE = "✹︎"; // FE0E: text glyphs, not emoji
+
+      // mine is null until the first square is opened; over: "", "won" or "lost"
+      let level, cols, rows, mines, cells, mine, open, flags, over, hit, at, started, timer;
+      let flagMode = false;
+
+      const seconds = () => Math.floor((Date.now() - started) / 1000);
+      const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      function say(msg) { $("status").textContent = msg; }
+      function getBest() { // null when there is none; a best of 0 seconds is possible
+        try {
+          const s = localStorage.getItem("minesweeper-best-" + level);
+          return s === null ? null : Number(s);
+        } catch (e) { return null; }
+      }
+
+      function around(i) {
+        const r = Math.floor(i / cols), c = i % cols, out = [];
+        for (let y = Math.max(0, r - 1); y <= Math.min(rows - 1, r + 1); y++) {
+          for (let x = Math.max(0, c - 1); x <= Math.min(cols - 1, c + 1); x++) {
+            if (y !== r || x !== c) out.push(y * cols + x);
+          }
+        }
+        return out;
+      }
+      const count = (i) => around(i).filter((j) => mine.has(j)).length;
+
+      function newGame() {
+        clearInterval(timer);
+        level = $("level").value;
+        ({ cols, rows, mines } = LEVELS[level]);
+        mine = null;
+        open = new Set();
+        flags = new Set();
+        over = "";
+        hit = -1;
+        at = started = 0;
+        $("time").textContent = "0:00";
+        $("board").style.setProperty("--cols", cols);
+        cells = [];
+        $("board").replaceChildren(...Array.from({ length: rows }, () => {
+          const row = document.createElement("div");
+          row.className = "row";
+          row.setAttribute("role", "row");
+          for (let c = 0; c < cols; c++) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.setAttribute("role", "gridcell");
+            cells.push(b);
+            row.append(b);
+          }
+          return row;
+        }));
+        say("");
+        render();
+      }
+
+      function layMines(first) {
+        const safe = new Set([first, ...around(first)]); // the first square always opens an area
+        const spots = cells.map((_, i) => i).filter((i) => !safe.has(i));
+        mine = new Set();
+        for (let n = 0; n < mines; n++) {
+          const j = n + Math.floor(Math.random() * (spots.length - n));
+          [spots[n], spots[j]] = [spots[j], spots[n]];
+          mine.add(spots[n]);
+        }
+        started = Date.now();
+        timer = setInterval(() => { $("time").textContent = clock(seconds()); }, 250);
+      }
+
+      function reveal(list) {
+        const todo = list.filter((i) => !flags.has(i) && !open.has(i));
+        while (todo.length) {
+          const i = todo.pop();
+          if (open.has(i) || flags.has(i)) continue;
+          if (mine.has(i)) {
+            hit = i;
+            return end("lost");
+          }
+          open.add(i);
+          if (!count(i)) todo.push(...around(i));
+        }
+        if (open.size === cells.length - mines) return end("won");
+        say("");
+        render();
+      }
+
+      function end(result) {
+        over = result;
+        clearInterval(timer);
+        const secs = seconds(), best = getBest();
+        $("time").textContent = clock(secs);
+        if (over === "won") {
+          flags = new Set(mine);
+          const isBest = best === null || secs < best;
+          if (isBest) try { localStorage.setItem("minesweeper-best-" + level, secs); } catch (e) {}
+          say(`Cleared in ${clock(secs)}.${isBest ? " New best!" : ""}`);
+        } else {
+          say("Boom! You hit a mine.");
+        }
+        render();
+      }
+
+      function press(i) {
+        if (over) return;
+        if (open.has(i)) {
+          const near = around(i), n = count(i);
+          if (n && near.filter((j) => flags.has(j)).length === n) reveal(near);
+          return;
+        }
+        if (flagMode) return toggleFlag(i);
+        if (flags.has(i)) return say("That square is flagged.");
+        if (!mine) layMines(i);
+        reveal([i]);
+      }
+
+      function toggleFlag(i) {
+        if (over || open.has(i)) return;
+        if (!flags.delete(i)) flags.add(i);
+        say("");
+        render();
+      }
+
+      function look(i) { // [class, text, description]
+        if (open.has(i)) {
+          const n = count(i);
+          return n ? [`open n${n}`, n, `${n} nearby`] : ["open", "", "clear"];
+        }
+        if (over === "lost" && flags.has(i) && !mine.has(i)) return ["wrong", "✕", "wrong flag"];
+        if (flags.has(i)) return ["flag", FLAG, "flagged"];
+        if (over === "lost" && mine.has(i)) return [i === hit ? "mine hit" : "mine", MINE, "mine"];
+        return ["", "", "closed"];
+      }
+
+      function render() {
+        const best = getBest();
+        $("mines").textContent = mines - flags.size;
+        $("best").textContent = best === null ? "-" : clock(best);
+        cells.forEach((el, i) => {
+          const [cls, text, label] = look(i);
+          el.className = "cell " + cls;
+          el.textContent = text;
+          el.tabIndex = i === at ? 0 : -1;
+          el.setAttribute("aria-label", `Row ${Math.floor(i / cols) + 1}, column ${(i % cols) + 1}, ${label}`);
+        });
+      }
+
+      function setCurrent(i) { // the board is a single tab stop
+        cells[at].tabIndex = -1;
+        at = i;
+        cells[at].tabIndex = 0;
+      }
+
+      // Touch: a long press flags. iOS has no contextmenu event, so it is timed here.
+      let hold = 0, holdX, holdY, held = false, pointer = "";
+      const release = () => clearTimeout(hold);
+      $("board").addEventListener("pointerdown", (e) => {
+        release();
+        pointer = e.pointerType;
+        held = false;
+        const i = cells.indexOf(e.target);
+        if (pointer !== "touch" || !e.isPrimary || i < 0) return;
+        [holdX, holdY] = [e.clientX, e.clientY];
+        hold = setTimeout(() => {
+          held = true; // the click that may follow must not open the square
+          toggleFlag(i);
+        }, 400);
+      });
+      addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - holdX, e.clientY - holdY) > 10) release(); });
+      addEventListener("pointerup", release);
+      addEventListener("pointercancel", release);
+
+      $("board").addEventListener("contextmenu", (e) => {
+        const i = cells.indexOf(e.target);
+        if (i < 0) return;
+        e.preventDefault();
+        if (pointer !== "touch") toggleFlag(i);
+      });
+      $("board").addEventListener("click", (e) => {
+        const i = cells.indexOf(e.target);
+        if (i < 0) return;
+        if (held && e.detail) return; // detail is 0 for keyboard clicks
+        setCurrent(i);
+        press(i);
+      });
+      $("board").addEventListener("keydown", (e) => {
+        const i = cells.indexOf(e.target);
+        if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.toLowerCase() === "f") return toggleFlag(i);
+        const r = Math.floor(i / cols), c = i % cols;
+        const to = e.key === "ArrowLeft" && c > 0 ? i - 1
+          : e.key === "ArrowRight" && c < cols - 1 ? i + 1
+          : e.key === "ArrowUp" && r > 0 ? i - cols
+          : e.key === "ArrowDown" && r < rows - 1 ? i + cols : -1;
+        if (to < 0) return; // at the edge the page may scroll
+        e.preventDefault();
+        setCurrent(to);
+        cells[to].focus();
+      });
+
+      $("flag").addEventListener("click", () => {
+        flagMode = !flagMode;
+        $("flag").setAttribute("aria-pressed", flagMode);
+      });
+      $("level").addEventListener("change", () => {
+        try { localStorage.setItem("minesweeper-level", $("level").value); } catch (e) {}
+        newGame();
+      });
+      $("new").addEventListener("click", newGame);
+
+      try {
+        const saved = localStorage.getItem("minesweeper-level");
+        if (Object.hasOwn(LEVELS, saved)) $("level").value = saved;
+      } catch (e) {}
+      newGame();
+    </script>
+  </body>
+</html>
