@@ -6,7 +6,7 @@ const TOP = 10;
 const MAX_BODY = 500;
 const RATE_LIMIT = 10; // POSTs per IP per fixed 60 s window
 
-// Board allowlist. high: higher is better; otherwise fewer moves, plus a time tiebreak.
+// Board allowlist. high: higher is better; timed: only a time, fastest first; otherwise fewer moves, plus a time tiebreak.
 // To add a board, add it here and in the game's highScores() call.
 const BOARDS = {
   snake: { high: true, min: 1, max: 397, step: 1 },
@@ -14,6 +14,11 @@ const BOARDS = {
   fifteen: { min: 20, max: 9999 },
   "solitaire-1": { min: 52, max: 9999 }, // the suffix is the draw count
   "solitaire-3": { min: 52, max: 9999 },
+  freecell: { min: 52, max: 9999 },
+  2048: { high: true, min: 4, max: 3932156, step: 4 },
+  "minesweeper-beginner": { timed: true },
+  "minesweeper-intermediate": { timed: true },
+  "minesweeper-expert": { timed: true },
 };
 for (let n = 3; n <= 8; n++) BOARDS[`hanoi-${n}`] = { min: 2 ** n - 1, max: 9999 };
 
@@ -50,14 +55,14 @@ async function redis(commands, path = "/multi-exec") {
 
 const key = (board) => `scores:${process.env.VERCEL_ENV || "development"}:${board}`;
 
-// zset score <-> {score, time}; always ascending so rank 1 is the best entry.
-const encode = (b, score, time) => (b.high ? -score : score * 100000 + time);
+// zset score <-> {score}, {time} or {score, time}; always ascending so rank 1 is the best entry.
+const encode = (b, score, time) => (b.high ? -score : b.timed ? time : score * 100000 + time);
 function decode(b, flat) {
   const list = [];
   for (let i = 0; i < flat.length; i += 2) {
     const z = Number(flat[i + 1]);
     const name = flat[i].split(":")[1];
-    list.push(b.high ? { name, score: -z } : { name, score: Math.floor(z / 100000), time: z % 100000 });
+    list.push(b.high ? { name, score: -z } : b.timed ? { name, time: z } : { name, score: Math.floor(z / 100000), time: z % 100000 });
   }
   return list;
 }
@@ -110,7 +115,7 @@ export async function POST(request) {
   if (typeof board !== "string" || !Object.hasOwn(BOARDS, board)) return bad("Unknown board.");
   const b = BOARDS[board];
   if (typeof name !== "string" || !/^[A-Z0-9]{3}$/.test(name)) return bad("Name must be 3 letters or digits (A-Z, 0-9).");
-  if (!Number.isInteger(score) || score < b.min || score > b.max || score % (b.step ?? 1) !== 0) return bad("Invalid score.");
+  if (b.timed ? score !== undefined : !Number.isInteger(score) || score < b.min || score > b.max || score % (b.step ?? 1) !== 0) return bad("Invalid score.");
   if (b.high ? time !== undefined : !Number.isInteger(time) || time < 0 || time > 86399) return bad("Invalid time.");
   if (BLOCKED.has(name.replace(/[0-9]/g, (d) => LOOKALIKE[d] ?? d))) return bad("Please pick a different name.");
 

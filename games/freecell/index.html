@@ -75,6 +75,9 @@
         gap: 0.5rem;
         margin-top: 1rem;
       }
+      dialog .hs {
+        margin: 1rem 0;
+      }
       #number {
         width: 6rem;
       }
@@ -183,16 +186,16 @@
         <button id="new" type="button">New game</button>
         <button id="restart" type="button">Restart</button>
         <button id="undo" type="button">Undo</button>
-        <button id="more" type="button" aria-haspopup="dialog">Help</button>
+        <button id="more" type="button" aria-haspopup="dialog">Scores &amp; help</button>
         <button id="finish" type="button">Auto-finish</button>
       </div>
       <p id="status" role="status" aria-live="polite"></p>
       <div id="board" role="group" aria-label="FreeCell board"><div class="piles" id="piles"></div></div>
-      <dialog id="info" aria-label="Help">
+      <dialog id="info" aria-label="Scores and help">
         <p id="result"></p>
         <p>Build each suit from ace to king on the foundations, top right. In the columns, build down in alternating colours. Each free cell, top left, holds one card.</p>
         <p>You can move a run of cards at once if there are enough free cells and empty columns to move them one by one.</p>
-        <p>Drag cards, or click a card and then its destination. Double click sends a card to its foundation, or else to a free cell. Press U to undo. Every deal can be won.</p>
+        <p>Drag cards, or click a card and then its destination. Double click sends a card to its foundation, or else to a free cell. Press U to undo, which counts as a move. Every deal can be won.</p>
         <form id="pick">
           <label for="number">Deal (1-32000)</label>
           <input id="number" type="number" min="1" max="32000" required />
@@ -201,7 +204,9 @@
         <form method="dialog"><button id="close">Close</button></form>
       </dialog>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
+      const hs = highScores("freecell");
       const $ = (id) => document.getElementById(id);
       // pile indexes: four free cells, four foundations (in suit order), eight columns; the last card of a pile is its top
       const FOUND = 4, COL = 8;
@@ -249,7 +254,9 @@
       });
       $("piles").append(...pileEls);
 
-      let piles, deal, sel, history, started, timer, finishTimer;
+      $("result").after(document.querySelector(".hs")); // keep the scores out of sight while playing
+
+      let piles, deal, sel, moves, history, started, timer, finishTimer;
       let wins = 0;
       let locked; // after a win and while auto-finishing
       let drag = null, dragged = false, lastTap = {};
@@ -285,11 +292,13 @@
         clearTimeout(finishTimer);
         deal = n;
         piles = dealt(n);
-        started = 0;
+        started = moves = 0;
         sel = null;
         history = [];
         locked = false;
         lastTap = {};
+        hs.dismiss();
+        hs.setBoard("freecell"); // retries a list that failed to load
         $("deal").textContent = n;
         $("time").textContent = "0:00";
         $("result").textContent = "";
@@ -324,6 +333,7 @@
 
       function play(run, to) {
         history.push(piles.map((p) => [...p]));
+        moves++;
         sel = null;
         if (!started) {
           started = Date.now();
@@ -344,6 +354,7 @@
       function undo() {
         if (locked || !history.length) return;
         piles = history.pop();
+        moves++; // so scores stay honest
         sel = null;
         say("");
         render();
@@ -356,11 +367,12 @@
         $("time").textContent = clock(secs);
         wins++;
         try { localStorage.setItem("freecell-wins", wins); } catch (e) {}
-        const msg = `Solved deal ${deal} in ${history.length} moves, ${clock(secs)}.`;
+        const msg = `Solved deal ${deal} in ${moves} moves, ${clock(secs)}.`;
         say(msg);
         render();
         $("result").textContent = msg;
         openInfo();
+        hs.offer({ score: moves, time: secs }, { focus: true });
       }
 
       function openInfo() {
@@ -404,9 +416,10 @@
       function render(moved) {
         endDrag(); // whatever changed the board, a drag in progress is void
         const focused = $("board").contains(document.activeElement) && document.activeElement;
-        $("moves").textContent = history.length;
+        $("moves").textContent = moves;
         $("wins").textContent = wins;
-        $("undo").disabled = $("restart").disabled = locked || !history.length;
+        $("undo").disabled = locked || !history.length;
+        $("restart").disabled = locked || !moves;
         $("finish").hidden = $("finish").disabled = !canFinish();
         pileEls.forEach((el, p) => {
           const want = pileContent(p);

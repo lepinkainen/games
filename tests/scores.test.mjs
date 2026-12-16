@@ -110,6 +110,17 @@ test("validation rejects bad input without touching Redis", async () => {
     { board: "solitaire-1", name: "AAA", score: 10000, time: 1 },
     { board: "solitaire-3", name: "AAA", score: 100 },
     { board: "solitaire-2", name: "AAA", score: 100, time: 1 },
+    { board: "freecell", name: "AAA", score: 51, time: 1 },
+    { board: "freecell", name: "AAA", score: 100 },
+    { board: "2048", name: "AAA", score: 0 },
+    { board: "2048", name: "AAA", score: 6 },
+    { board: "2048", name: "AAA", score: 3932160 },
+    { board: "minesweeper", name: "AAA", time: 5 },
+    { board: "minesweeper-expert", name: "AAA" },
+    { board: "minesweeper-expert", name: "AAA", score: 5 },
+    { board: "minesweeper-expert", name: "AAA", score: 5, time: 5 },
+    { board: "minesweeper-expert", name: "AAA", time: -1 },
+    { board: "minesweeper-expert", name: "AAA", time: 86400 },
   ];
   for (const c of cases) assert.equal((await post(c)).status, 400, JSON.stringify(c));
   for (const raw of ["", "{", "null", "[]", "5", '"x"']) assert.equal((await post(null, { raw })).status, 400, raw);
@@ -119,7 +130,7 @@ test("validation rejects bad input without touching Redis", async () => {
 });
 
 test("accepts the boundary values", async () => {
-  for (const [b, s, t] of [["snake", 1], ["snake", 397], ["blocks", 100], ["blocks", 5000000], ["fifteen", 20, 0], ["fifteen", 9999, 86399], ["hanoi-3", 7, 0], ["hanoi-8", 255, 1], ["solitaire-1", 52, 0], ["solitaire-1", 9999, 86399], ["solitaire-3", 52, 0], ["solitaire-3", 9999, 86399]]) {
+  for (const [b, s, t] of [["snake", 1], ["snake", 397], ["blocks", 100], ["blocks", 5000000], ["fifteen", 20, 0], ["fifteen", 9999, 86399], ["hanoi-3", 7, 0], ["hanoi-8", 255, 1], ["solitaire-1", 52, 0], ["solitaire-1", 9999, 86399], ["solitaire-3", 52, 0], ["solitaire-3", 9999, 86399], ["freecell", 52, 0], ["freecell", 9999, 86399], ["2048", 4], ["2048", 3932156], ["minesweeper-beginner", undefined, 0], ["minesweeper-expert", undefined, 86399]]) {
     assert.equal((await submit(b, "AAA", s, t)).status, 200, `${b} ${s}`);
   }
 });
@@ -169,6 +180,16 @@ test("fewer-moves ordering with time tiebreak, then earliest", async () => {
   assert.deepEqual(s1.scores.map((s) => s.name), ["BBB", "CCC", "AAA"]);
   const s3 = await (await submit("solitaire-3", "DDD", 200, 40)).json();
   assert.deepEqual(s3.scores, [{ name: "DDD", score: 200, time: 40 }]);
+});
+
+test("timed boards: fastest first, ties go to the earliest entry, no score", async () => {
+  await submit("minesweeper-expert", "AAA", undefined, 200);
+  await submit("minesweeper-expert", "BBB", undefined, 90);
+  await new Promise((r) => setTimeout(r, 3));
+  const res = await (await submit("minesweeper-expert", "CCC", undefined, 200)).json();
+  assert.equal(res.rank, 3);
+  assert.deepEqual(res.scores, [{ name: "BBB", time: 90 }, { name: "AAA", time: 200 }, { name: "CCC", time: 200 }]);
+  assert.deepEqual(await (await get("?board=minesweeper-beginner")).json(), { scores: [] });
 });
 
 test("trims to 10, rank null when it does not make it", async () => {

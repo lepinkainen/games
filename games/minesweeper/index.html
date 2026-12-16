@@ -11,7 +11,8 @@
         max-width: 72rem; /* room for the 30 columns of Expert */
       }
       .top,
-      .help {
+      .help,
+      .hs {
         max-width: 32rem;
         margin-inline: auto;
       }
@@ -137,6 +138,7 @@
       <div id="scroller"><div id="board" role="grid" aria-label="Minefield"></div></div>
       <p class="help">Click to open a square; the first one is always safe. Right-click, long-press or use flag mode to flag a mine. Click a number with all its mines flagged to open the squares around it. Keys: arrows move, Enter opens, F flags.</p>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
       const $ = (id) => document.getElementById(id);
       const LEVELS = {
@@ -175,6 +177,8 @@
         clearInterval(timer);
         level = $("level").value;
         ({ cols, rows, mines } = LEVELS[level]);
+        hs.dismiss();
+        hs.setBoard("minesweeper-" + level);
         mine = null;
         open = new Set();
         flags = new Set();
@@ -245,6 +249,7 @@
           say("Boom! You hit a mine.");
         }
         render();
+        if (over === "won") hs.offer({ time: secs }, { focus: true });
       }
 
       function press(i) {
@@ -358,6 +363,7 @@
         const saved = localStorage.getItem("minesweeper-level");
         if (Object.hasOwn(LEVELS, saved)) $("level").value = saved;
       } catch (e) {}
+      const hs = highScores("minesweeper-" + $("level").value);
       newGame();
     </script>
   </body>

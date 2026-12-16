@@ -124,7 +124,9 @@
       </div>
       <p>Swipe or use the arrow keys to slide all the tiles. Equal tiles merge when they meet. Reach 2048, then keep going if you like. Your game is saved in this browser.</p>
     </main>
+    <script src="/static/scores.js"></script>
     <script>
+      const hs = highScores("2048");
       const $ = (id) => document.getElementById(id);
       const SAVE = "2048-game";
       // the square k steps from the edge the tiles slide towards, in line i
@@ -181,6 +183,7 @@
         show([]);
         score = 0;
         history = [];
+        hs.dismiss();
         spawn();
         spawn();
         say("");
@@ -236,12 +239,20 @@
         else if (before < 2048 && board.includes(2048)) say("You made 2048! Keep going if you like.");
         else say("");
         update();
+        if (!canMove()) hs.offer({ score }, { onSave: closeGame });
+      }
+
+      function closeGame() { // a saved game is final: undoing it could enter it twice
+        history = [];
+        say("No moves left. Start a new game.");
+        update();
       }
 
       function undo() {
         if (!history.length) return;
         const last = history.pop();
         score = last.score;
+        hs.dismiss();
         show(last.board);
         say("");
         update();
