@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>2048</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.5rem 0;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      #frame {
+        max-width: 420px;
+        margin: 0 auto;
+        padding: 8px;
+        border: 2px solid var(--line);
+        border-radius: 6px;
+        background: #0d0f14;
+        touch-action: none; /* swipes play, they do not scroll */
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #board {
+        --gap: 8px;
+        position: relative;
+        aspect-ratio: 1;
+        container-type: inline-size;
+      }
+      .spot,
+      .tile {
+        position: absolute;
+        width: calc((100% - 3 * var(--gap)) / 4);
+        height: calc((100% - 3 * var(--gap)) / 4);
+        border-radius: 4px;
+        /* percentages are of the tile itself */
+        transform: translate(calc(var(--c) * (100% + var(--gap))), calc(var(--r) * (100% + var(--gap))));
+      }
+      .spot {
+        background: var(--panel);
+      }
+      .tile {
+        display: grid;
+        place-items: center;
+        font-size: 9cqw;
+        font-weight: bold;
+        color: #10131a;
+        background: var(--tile, #f7f3ff);
+      }
+      .tile.long {
+        font-size: 7cqw;
+      }
+      .tile.longer {
+        font-size: 5cqw;
+      }
+      .tile.fresh {
+        z-index: 1;
+      }
+      .v2 { --tile: #3a4157; color: var(--text); }
+      .v4 { --tile: #4a5780; color: var(--text); }
+      .v8 { --tile: #62b6ff; }
+      .v16 { --tile: #4fd6d6; }
+      .v32 { --tile: #5fe3a1; }
+      .v64 { --tile: #a8e05f; }
+      .v128 { --tile: #f2dc5d; }
+      .v256 { --tile: #ffb454; }
+      .v512 { --tile: #ff8f5c; }
+      .v1024 { --tile: #ff7c9c; }
+      .v2048 { --tile: #7cffb2; box-shadow: 0 0 16px #7cffb280; }
+      @media (prefers-reduced-motion: no-preference) {
+        .tile {
+          transition: transform 0.1s ease-out;
+        }
+        .tile.fresh {
+          animation: pop 0.14s 0.08s ease-out backwards;
+        }
+        @keyframes pop {
+          from { scale: 0; }
+          70% { scale: 1.1; }
+        }
+      }
+      #status {
+        min-height: 3em;
+        margin: 0.5rem 0;
+        color: var(--warn);
+      }
+      .buttons {
+        display: flex;
+        gap: 0.75rem;
+      }
+      .buttons button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <h1>2048</h1>
+        <a href="/">All games</a>
+      </div>
+      <div class="scores">
+        <span>Score <b id="score">0</b></span>
+        <span>Best <b id="best">0</b></span>
+      </div>
+      <div id="frame"><div id="board" role="img"></div></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="new" type="button">New game</button>
+        <button id="undo" type="button">Undo</button>
+      </div>
+      <p>Swipe or use the arrow keys to slide all the tiles. Equal tiles merge when they meet. Reach 2048, then keep going if you like. Your game is saved in this browser.</p>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const SAVE = "2048-game";
+      // the square k steps from the edge the tiles slide towards, in line i
+      const DIRS = {
+        left: (i, k) => i * 4 + k,
+        right: (i, k) => i * 4 + 3 - k,
+        up: (i, k) => k * 4 + i,
+        down: (i, k) => (3 - k) * 4 + i,
+      };
+
+      // board: 16 values, 0 is empty; els: the tile element on each square, or null
+      let board, els, score, history, best = 0;
+      let leaving = [], leaveTimer; // merged tiles still sliding to where they disappear
+
+      try { best = Number(localStorage.getItem("2048-best")) || 0; } catch (e) {}
+
+      function say(msg) { $("status").textContent = msg; }
+
+      function place(el, i) {
+        el.style.setProperty("--r", Math.floor(i / 4));
+        el.style.setProperty("--c", i % 4);
+      }
+
+      function addTile(i, v, fresh) {
+        const el = document.createElement("div"), digits = String(v).length;
+        el.className = `tile v${v}${digits > 4 ? " longer" : digits > 3 ? " long" : ""}${fresh ? " fresh" : ""}`;
+        el.textContent = v;
+        place(el, i);
+        $("board").append(el);
+        board[i] = v;
+        els[i] = el;
+      }
+
+      function spawn() {
+        const free = board.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+        addTile(free[Math.floor(Math.random() * free.length)], Math.random() < 0.9 ? 2 : 4, true);
+      }
+
+      function clearLeaving() {
+        clearTimeout(leaveTimer);
+        for (const el of leaving) el.remove();
+        leaving = [];
+      }
+
+      function show(values) { // puts up a whole position without sliding
+        clearLeaving();
+        for (const el of $("board").querySelectorAll(".tile")) el.remove();
+        board = Array(16).fill(0);
+        els = Array(16).fill(null);
+        values.forEach((v, i) => { if (v) addTile(i, v, false); });
+      }
+
+      function newGame() {
+        show([]);
+        score = 0;
+        history = [];
+        spawn();
+        spawn();
+        say("");
+        update();
+      }
+
+      function canMove() {
+        return board.some((v, i) => !v || (i % 4 < 3 && v === board[i + 1]) || (i < 12 && v === board[i + 4]));
+      }
+
+      function move(dir) {
+        const next = Array(16).fill(null), merges = [], sliding = [];
+        let gained = 0, moved = false;
+        for (let i = 0; i < 4; i++) {
+          let k = 0, last = 0; // last: value on the previous square if it can still merge
+          for (let j = 0; j < 4; j++) {
+            const from = DIRS[dir](i, j), v = board[from];
+            if (!v) continue;
+            let to;
+            if (v === last) {
+              to = DIRS[dir](i, k - 1);
+              merges.push({ at: to, v: 2 * v, pair: [next[to].el, els[from]] });
+              gained += 2 * v;
+              last = 0;
+            } else {
+              to = DIRS[dir](i, k++);
+              next[to] = { v, el: els[from] };
+              last = v;
+            }
+            sliding.push([els[from], to]);
+            if (to !== from) moved = true;
+          }
+        }
+        if (!moved) return;
+
+        clearLeaving();
+        history.push({ board, score });
+        const before = Math.max(...board);
+        board = next.map((t) => (t ? t.v : 0));
+        els = next.map((t) => t && t.el);
+        for (const [el, to] of sliding) {
+          el.classList.remove("fresh");
+          place(el, to);
+        }
+        for (const { at, v, pair } of merges) {
+          leaving.push(...pair);
+          addTile(at, v, true);
+        }
+        leaveTimer = setTimeout(clearLeaving, 120);
+        score += gained;
+        spawn();
+        if (!canMove()) say("No moves left. Undo, or start a new game.");
+        else if (before < 2048 && board.includes(2048)) say("You made 2048! Keep going if you like.");
+        else say("");
+        update();
+      }
+
+      function undo() {
+        if (!history.length) return;
+        const last = history.pop();
+        score = last.score;
+        show(last.board);
+        say("");
+        update();
+      }
+
+      function update() {
+        best = Math.max(best, score);
+        $("score").textContent = score;
+        $("best").textContent = best;
+        $("undo").disabled = !history.length;
+        const rows = [0, 4, 8, 12].map((r) => board.slice(r, r + 4).map((v) => v || "empty").join(", "));
+        $("board").setAttribute("aria-label", rows.map((r, i) => `Row ${i + 1}: ${r}`).join(". "));
+        try {
+          localStorage.setItem("2048-best", best);
+          localStorage.setItem(SAVE, JSON.stringify({ board, score }));
+        } catch (e) {}
+      }
+
+      function restore() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(SAVE));
+          const ok = saved.board.length === 16 && saved.board.some(Boolean) && Number.isInteger(saved.score)
+            && saved.board.every((v) => v === 0 || (v >= 2 && Number.isInteger(Math.log2(v))));
+          if (!ok) return false;
+          score = saved.score;
+          history = [];
+          show(saved.board);
+          if (!canMove()) say("No moves left. Start a new game.");
+          update();
+          return true;
+        } catch (e) { return false; } // nothing saved, or not readable
+      }
+
+      for (let i = 0; i < 16; i++) {
+        const spot = document.createElement("div");
+        spot.className = "spot";
+        place(spot, i);
+        $("board").append(spot);
+      }
+
+      const KEYS = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+      document.addEventListener("keydown", (e) => {
+        if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+        e.preventDefault();
+        move(KEYS[e.key]);
+      });
+
+      // one move per swipe, as soon as its direction is clear
+      let swipe = null;
+      $("frame").addEventListener("pointerdown", (e) => {
+        if (swipe || e.button) return;
+        swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false };
+        $("frame").setPointerCapture(e.pointerId);
+      });
+      $("frame").addEventListener("pointermove", (e) => {
+        if (e.pointerId !== swipe?.id || swipe.done) return;
+        const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+        if (Math.hypot(dx, dy) < 24) return;
+        swipe.done = true;
+        move(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down");
+      });
+      $("frame").addEventListener("lostpointercapture", (e) => { if (e.pointerId === swipe?.id) swipe = null; });
+
+      $("new").addEventListener("click", newGame);
+      $("undo").addEventListener("click", undo);
+      if (!restore()) newGame();
+    </script>
+  </body>
+</html>
