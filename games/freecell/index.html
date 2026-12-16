@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FreeCell</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      main {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        min-height: 100dvh;
+        max-width: 46rem;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.25rem;
+        margin: 0.5rem 0;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .buttons button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      @media (max-width: 480px) {
+        .buttons button {
+          padding-inline: 0.5rem;
+        }
+      }
+      #status { /* always one line, so a message never shifts the cards */
+        height: 1.5em;
+        margin: 0.5rem 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: var(--warn);
+      }
+      #result {
+        color: var(--warn);
+      }
+      #result:empty {
+        display: none;
+      }
+      dialog {
+        box-sizing: border-box;
+        width: min(28rem, 100vw - 2rem);
+        color: var(--text);
+        background: var(--bg);
+        border: 2px solid var(--line);
+        border-radius: 4px;
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+      }
+      dialog form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 1rem;
+      }
+      #number {
+        width: 6rem;
+      }
+      #board {
+        --line: #4a9069;
+        --muted: #a5cdb5;
+        flex: 1; /* the table reaches the bottom of the window, so it rarely has to grow */
+        margin: 0 -0.5rem;
+        padding: 0.5rem;
+        background: #17603a;
+        border-radius: 6px;
+        container-type: inline-size;
+        touch-action: manipulation; /* no double-tap zoom */
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .piles {
+        --gap: 4px;
+        --w: calc((100cqw - 7 * var(--gap)) / 8); /* card width; heights and offsets are multiples of it */
+        display: grid;
+        grid-template-columns: repeat(8, var(--w));
+        align-content: start;
+        gap: 14px var(--gap);
+      }
+      .pile {
+        position: relative;
+        min-height: calc(1.4 * var(--w));
+      }
+      .pile::before {
+        content: "";
+        position: absolute;
+        box-sizing: border-box; /* common.css does not reach pseudo-elements */
+        width: var(--w);
+        height: calc(1.4 * var(--w));
+        border: 2px solid var(--line);
+        border-radius: 4px;
+      }
+      .card,
+      .slot {
+        position: absolute;
+        left: 0;
+        top: calc(var(--y, 0) * var(--w));
+        width: var(--w);
+        height: calc(1.4 * var(--w));
+        min-height: 0;
+        padding: 0;
+      }
+      .slot,
+      .slot:active {
+        background: none;
+        color: var(--muted);
+        font-size: calc(0.5 * var(--w));
+      }
+      .card,
+      .card:active {
+        background: none;
+        border: 0;
+        border-radius: calc(0.06 * var(--w));
+      }
+      .card svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none; /* the button itself must be the pointer target */
+      }
+      .card:enabled {
+        touch-action: none; /* cards are dragged, not scrolled */
+      }
+      .card:disabled,
+      .slot:disabled {
+        cursor: default;
+      }
+      .card.selected::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        border: 3px solid #e07b00; /* no fill: dark-mode extensions recolour it and hide the card */
+        pointer-events: none;
+      }
+      .card:focus-visible {
+        outline-color: #1c5fd4;
+        outline-offset: -3px;
+      }
+      .target { /* a dragged card would land here */
+        box-shadow: 0 0 0 2px var(--accent);
+      }
+      .card.dragging {
+        z-index: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <h1>FreeCell</h1>
+        <a href="/">All games</a>
+      </div>
+      <div class="scores">
+        <span>Deal <b id="deal"></b></span>
+        <span>Moves <b id="moves">0</b></span>
+        <span>Time <b id="time">0:00</b></span>
+        <span>Won <b id="wins">0</b></span>
+      </div>
+      <div class="buttons">
+        <button id="new" type="button">New game</button>
+        <button id="restart" type="button">Restart</button>
+        <button id="undo" type="button">Undo</button>
+        <button id="more" type="button" aria-haspopup="dialog">Help</button>
+        <button id="finish" type="button">Auto-finish</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div id="board" role="group" aria-label="FreeCell board"><div class="piles" id="piles"></div></div>
+      <dialog id="info" aria-label="Help">
+        <p id="result"></p>
+        <p>Build each suit from ace to king on the foundations, top right. In the columns, build down in alternating colours. Each free cell, top left, holds one card.</p>
+        <p>You can move a run of cards at once if there are enough free cells and empty columns to move them one by one.</p>
+        <p>Drag cards, or click a card and then its destination. Double click sends a card to its foundation, or else to a free cell. Press U to undo. Every deal can be won.</p>
+        <form id="pick">
+          <label for="number">Deal (1-32000)</label>
+          <input id="number" type="number" min="1" max="32000" required />
+          <button>Play</button>
+        </form>
+        <form method="dialog"><button id="close">Close</button></form>
+      </dialog>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      // pile indexes: four free cells, four foundations (in suit order), eight columns; the last card of a pile is its top
+      const FOUND = 4, COL = 8;
+      const SUITS = ["♠︎", "♥︎", "♦︎", "♣︎"]; // FE0E: text glyphs, not emoji
+      const SUIT_NAMES = ["spades", "hearts", "diamonds", "clubs"];
+      const RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
+      const RANK_NAMES = { A: "ace", J: "jack", Q: "queen", K: "king" };
+      const DEALS = 32000, UNWINNABLE = 11982; // the only one of these deals that cannot be won
+      const suit = (c) => Math.floor(c / 13), rank = (c) => c % 13;
+      // id of the card's symbol in /static/cards.svg, e.g. 10H
+      const face = (c) => RANKS[rank(c)] + "SHDC"[suit(c)];
+      const isRed = (c) => suit(c) === 1 || suit(c) === 2;
+      const name = (c) => `${RANK_NAMES[RANKS[rank(c)]] || RANKS[rank(c)]} of ${SUIT_NAMES[suit(c)]}`;
+
+      // The deck is inlined once: Safari blinks when cards are redrawn from an external file.
+      fetch("/static/cards.svg").then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((svg) => {
+        const deck = document.createElement("div");
+        deck.style.cssText = "position: absolute; width: 0; height: 0; overflow: hidden";
+        deck.setAttribute("aria-hidden", "true");
+        deck.innerHTML = svg;
+        document.body.append(deck);
+      }).catch(() => say("The cards could not be loaded. Reload the page."));
+
+      const button = () => Object.assign(document.createElement("button"), { type: "button" });
+      const cardEls = Array.from({ length: 52 }, (_, c) => {
+        const b = button();
+        b.innerHTML = `<svg viewBox="0 0 100 140" aria-hidden="true"><use href="#${face(c)}"/></svg>`;
+        b.setAttribute("aria-label", name(c));
+        return b;
+      });
+      const pileName = (p) => (p < FOUND ? `free cell ${p + 1}` : p < COL ? `${SUIT_NAMES[p - FOUND]} foundation` : `column ${p - COL + 1}`);
+      const slotEls = Array.from({ length: COL + 8 }, (_, p) => {
+        const b = button();
+        b.className = "slot";
+        b.textContent = p >= FOUND && p < COL ? SUITS[p - FOUND] : "";
+        b.setAttribute("aria-label", `Empty ${pileName(p)}`);
+        return b;
+      });
+      const pileEls = slotEls.map((_, p) => {
+        const d = document.createElement("div");
+        d.className = "pile";
+        d.setAttribute("role", "group");
+        d.setAttribute("aria-label", pileName(p));
+        return d;
+      });
+      $("piles").append(...pileEls);
+
+      let piles, deal, sel, history, started, timer, finishTimer;
+      let wins = 0;
+      let locked; // after a win and while auto-finishing
+      let drag = null, dragged = false, lastTap = {};
+
+      try { wins = Number(localStorage.getItem("freecell-wins")) || 0; } catch (e) {}
+
+      const seconds = () => Math.floor((Date.now() - started) / 1000);
+      const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      function say(msg) { $("status").textContent = msg; }
+
+      // The numbered deals of the Windows game: its random number generator and dealing order.
+      function dealt(seed) {
+        const deck = Array.from({ length: 52 }, (_, i) => [3, 2, 1, 0][i % 4] * 13 + Math.floor(i / 4)); // AC AD AH AS 2C ...
+        const out = Array.from({ length: COL + 8 }, () => []);
+        for (let i = 0; i < 52; i++) {
+          seed = (seed * 214013 + 2531011) % 2 ** 31;
+          const j = Math.floor(seed / 65536) % deck.length;
+          const last = deck.length - 1;
+          [deck[j], deck[last]] = [deck[last], deck[j]];
+          out[COL + (i % 8)].push(deck.pop());
+        }
+        return out;
+      }
+
+      function randomDeal() {
+        let n;
+        do n = 1 + Math.floor(Math.random() * DEALS); while (n === UNWINNABLE);
+        return n;
+      }
+
+      function newGame(n) {
+        clearInterval(timer);
+        clearTimeout(finishTimer);
+        deal = n;
+        piles = dealt(n);
+        started = 0;
+        sel = null;
+        history = [];
+        locked = false;
+        lastTap = {};
+        $("deal").textContent = n;
+        $("time").textContent = "0:00";
+        $("result").textContent = "";
+        say(n === UNWINNABLE ? "This is the one deal that cannot be won." : "");
+        render();
+      }
+
+      const won = () => piles.slice(FOUND, COL).every((p) => p.length === 13);
+      const pileOf = (c) => piles.findIndex((p) => p.includes(c));
+      const follows = (c, on) => isRed(on) !== isRed(c) && rank(on) === rank(c) + 1;
+
+      // the cards that move along with card c, or null when the cards on it are not in sequence
+      function runFrom(c) {
+        const p = piles[pileOf(c)], run = p.slice(p.indexOf(c));
+        return run.every((c, i) => !i || follows(c, run[i - 1])) ? run : null;
+      }
+
+      // how many cards can move to pile `to` one by one, via free cells and empty columns
+      function capacity(to) {
+        const cells = piles.slice(0, FOUND).filter((p) => !p.length).length;
+        const columns = piles.filter((p, i) => i >= COL && i !== to && !p.length).length;
+        return (cells + 1) * 2 ** columns;
+      }
+
+      function fits(run, to) { // legal, apart from the number of cards
+        const c = run[0], top = piles[to].at(-1);
+        if (to >= COL) return top === undefined || follows(c, top);
+        if (run.length > 1) return false;
+        return to < FOUND ? top === undefined : to === FOUND + suit(c) && rank(c) === piles[to].length;
+      }
+      const legal = (run, to) => fits(run, to) && (to < COL || run.length <= capacity(to));
+
+      function play(run, to) {
+        history.push(piles.map((p) => [...p]));
+        sel = null;
+        if (!started) {
+          started = Date.now();
+          timer = setInterval(() => { $("time").textContent = clock(seconds()); }, 250);
+        }
+        piles[pileOf(run[0])].splice(-run.length);
+        piles[to].push(...run);
+        if (won()) return win();
+        say(stuck() ? "No moves left. Undo, or start a new game." : "");
+        render(run[0]);
+      }
+
+      function stuck() {
+        const tops = piles.filter((p, i) => p.length && (i < FOUND || i >= COL)).map((p) => p.at(-1));
+        return !tops.some((c) => piles.some((_, to) => legal([c], to)));
+      }
+
+      function undo() {
+        if (locked || !history.length) return;
+        piles = history.pop();
+        sel = null;
+        say("");
+        render();
+      }
+
+      function win() {
+        locked = true;
+        clearInterval(timer);
+        const secs = seconds();
+        $("time").textContent = clock(secs);
+        wins++;
+        try { localStorage.setItem("freecell-wins", wins); } catch (e) {}
+        const msg = `Solved deal ${deal} in ${history.length} moves, ${clock(secs)}.`;
+        say(msg);
+        render();
+        $("result").textContent = msg;
+        openInfo();
+      }
+
+      function openInfo() {
+        $("number").value = deal;
+        $("info").showModal();
+        $("close").focus(); // not the number field, which opens a phone's keyboard
+      }
+
+      // once no card covers a lower one, the rest is mechanical
+      const canFinish = () => !locked && piles.slice(COL).every((p) => p.every((c, i) => !i || rank(c) <= rank(p[i - 1])));
+
+      function finishStep() {
+        const c = piles.filter((_, i) => i < FOUND || i >= COL).map((p) => p.at(-1)).find((c) => c !== undefined && legal([c], FOUND + suit(c)));
+        play([c], FOUND + suit(c));
+        if (won()) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) finishStep();
+        else finishTimer = setTimeout(finishStep, 120);
+      }
+
+      function showCard(c, y) {
+        const el = cardEls[c], selected = sel !== null && runFrom(sel).includes(c);
+        el.className = "card" + (selected ? " selected" : "");
+        el.disabled = locked;
+        el.style.setProperty("--y", y);
+        el.setAttribute("aria-pressed", selected);
+        return el;
+      }
+
+      function pileContent(p) {
+        const pile = piles[p];
+        if (!pile.length) {
+          slotEls[p].disabled = locked;
+          return [slotEls[p]];
+        }
+        if (p < COL) return pile.slice(-2).map((c) => showCard(c, 0)); // the card underneath shows while the top one is dragged
+        // offsets in card widths; long columns are squeezed to at most 5.6
+        const step = Math.min(0.5, 5.6 / (pile.length - 1 || 1));
+        return pile.map((c, i) => showCard(c, i * step));
+      }
+
+      function render(moved) {
+        endDrag(); // whatever changed the board, a drag in progress is void
+        const focused = $("board").contains(document.activeElement) && document.activeElement;
+        $("moves").textContent = history.length;
+        $("wins").textContent = wins;
+        $("undo").disabled = $("restart").disabled = locked || !history.length;
+        $("finish").hidden = $("finish").disabled = !canFinish();
+        pileEls.forEach((el, p) => {
+          const want = pileContent(p);
+          // leave cards that stay put in the DOM, so they are not repainted
+          for (const child of [...el.children]) if (!want.includes(child)) child.remove();
+          want.forEach((child, i) => { if (el.children[i] !== child) el.insertBefore(child, el.children[i] || null); });
+          want.forEach((child, i) => { child.inert = p < COL && i < want.length - 1; }); // a covered card is not playable
+          if (p >= COL) el.style.minHeight = `calc(${1.4 + Number(el.lastChild.style.getPropertyValue("--y"))} * var(--w))`;
+        });
+        if (focused) { // re-inserting an element drops its focus
+          [focused, cardEls[moved], pileEls[COL].lastChild].find((el) => el?.isConnected && !el.disabled && !el.inert)?.focus({ preventScroll: true });
+        }
+      }
+
+      function tap(el) {
+        if (locked) return;
+        const p = pileEls.indexOf(el.parentNode), c = cardEls.indexOf(el); // c is -1 for an empty pile
+        const twice = c >= 0 && lastTap.c === c && Date.now() - lastTap.at < 400;
+        lastTap = { c, at: Date.now() };
+        if (twice && c === piles[p].at(-1) && (p < FOUND || p >= COL)) {
+          const cell = p >= COL ? piles.findIndex((q, i) => i < FOUND && !q.length) : -1;
+          const to = legal([c], FOUND + suit(c)) ? FOUND + suit(c) : cell;
+          if (to >= 0) return play([c], to);
+        }
+        if (sel !== null) {
+          const run = runFrom(sel);
+          if (run.includes(c)) {
+            sel = null;
+            say("");
+            return render();
+          }
+          if (legal(run, p)) return play(run, p);
+          if (fits(run, p)) return say(`Only room to move ${capacity(p)} at once.`);
+          if (c < 0) return say("That card cannot go there.");
+        }
+        if (c < 0) return say("Pick a card first.");
+        if (!runFrom(c)) return say("The cards on it are not in sequence.");
+        sel = c;
+        say(`Picked ${name(c)}.`);
+        render();
+      }
+
+      // Dragging. A press becomes a drag after 6px; until then it can still end as a click.
+      function endDrag() {
+        if (!drag) return;
+        markTarget(-1);
+        dragged = drag.moved; // a click may follow the release; it must not count as a tap
+        for (const el of drag.els) {
+          el.classList.remove("dragging");
+          el.style.transform = "";
+        }
+        drag = null;
+      }
+
+      function overlap(a, b) {
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return w > 0 && h > 0 ? w * h : 0;
+      }
+
+      // the pile the dragged card overlaps most (by at least a fifth) among those that pass the test, or -1
+      function dropTarget({ run, els }, test = legal) {
+        const box = els[0].getBoundingClientRect(), from = pileOf(run[0]);
+        let to = -1, most = 0.2 * box.width * box.height; // a mere touch does not count
+        pileEls.forEach((el, p) => {
+          const area = p !== from && test(run, p) ? overlap(box, el.getBoundingClientRect()) : 0;
+          if (area > most) [to, most] = [p, area];
+        });
+        return to;
+      }
+
+      function markTarget(p) {
+        const el = pileEls[p]?.lastChild, old = $("board").querySelector(".target");
+        if (el === old) return;
+        old?.classList.remove("target");
+        el?.classList.add("target");
+      }
+
+      $("board").addEventListener("pointerdown", (e) => {
+        if (drag || e.button) return; // a second finger is ignored
+        dragged = false;
+        const c = cardEls.indexOf(e.target);
+        if (locked || c < 0) return;
+        const run = runFrom(c);
+        if (!run) return; // the click that follows explains why
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, run, els: run.map((c) => cardEls[c]), moved: false };
+      });
+      addEventListener("pointermove", (e) => {
+        if (e.pointerId !== drag?.id) return;
+        if (!e.buttons) return endDrag(); // released where we could not see it
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.moved) {
+          if (Math.hypot(dx, dy) < 6) return;
+          drag.moved = true;
+          drag.els[0].setPointerCapture(e.pointerId);
+          drag.els.forEach((el) => el.classList.add("dragging"));
+        }
+        drag.els.forEach((el) => { el.style.transform = `translate(${dx}px, ${dy}px)`; });
+        markTarget(dropTarget(drag));
+      });
+      addEventListener("pointerup", (e) => {
+        if (e.pointerId !== drag?.id) return;
+        const { run, moved } = drag;
+        const to = moved ? dropTarget(drag) : -1;
+        const full = moved && to < 0 ? dropTarget(drag, fits) : -1;
+        endDrag();
+        if (to >= 0) play(run, to);
+        else if (full >= 0) say(`Only room to move ${capacity(full)} at once.`);
+      });
+      for (const type of ["pointercancel", "lostpointercapture"]) {
+        addEventListener(type, (e) => { if (e.pointerId === drag?.id) endDrag(); });
+      }
+
+      $("board").addEventListener("click", (e) => {
+        if (dragged && e.detail) return; // detail is 0 for keyboard clicks
+        const el = e.target.closest("button");
+        if (el) tap(el);
+      });
+      document.addEventListener("keydown", (e) => {
+        if ($("info").open || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key.toLowerCase() === "u") undo();
+      });
+      $("new").addEventListener("click", () => newGame(randomDeal()));
+      $("restart").addEventListener("click", () => newGame(deal));
+      $("undo").addEventListener("click", undo);
+      $("more").addEventListener("click", openInfo);
+      $("pick").addEventListener("submit", (e) => {
+        e.preventDefault();
+        $("info").close();
+        newGame($("number").valueAsNumber);
+      });
+      $("finish").addEventListener("click", () => {
+        if (!canFinish()) return;
+        locked = true;
+        finishStep();
+      });
+
+      newGame(randomDeal());
+    </script>
+  </body>
+</html>
