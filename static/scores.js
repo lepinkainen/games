@@ -1,5 +1,6 @@
 // Shared high score list: const hs = highScores("snake"); hs.setBoard(b); hs.offer({score, time}); hs.dismiss().
-// offer() returns true when the form is shown. Renders a "High scores" section at the bottom of <main>. Games stay playable when the API is down.
+// A result is {score} (higher is better), {score: moves, time} (fewer is better) or {time} (faster is better).
+// offer() returns true when the form is shown; its onSave option is called once the result is stored. Renders a "High scores" section at the bottom of <main>. Games stay playable when the API is down.
 function highScores(initialBoard) {
   const TOP = 10;
   let board = initialBoard, entries = null, state = "loading", seq = 0, mine = -1, current = null, pending = null;
@@ -41,7 +42,7 @@ function highScores(initialBoard) {
       const li = make("li", { className: i === mine ? "me" : "" },
         make("span", { className: "hs-rank" }, i + 1),
         make("span", { className: "hs-name" }, s.name),
-        make("span", { className: "hs-score" }, s.time === undefined ? s.score : `${s.score} moves`),
+        make("span", { className: "hs-score" }, s.time === undefined ? s.score : s.score === undefined ? "" : `${s.score} moves`),
         make("span", { className: "hs-time" }, s.time === undefined ? "" : clock(s.time)));
       if (i === mine) li.setAttribute("aria-current", "true");
       return li;
@@ -72,6 +73,7 @@ function highScores(initialBoard) {
     if (entries.length < TOP) return true;
     const last = entries[TOP - 1];
     // ties go to the earlier entry, so the new result must be strictly better
+    if (r.score === undefined) return r.time < last.time;
     return r.time === undefined ? r.score > last.score : r.score < last.score || (r.score === last.score && r.time < last.time);
   };
 
@@ -92,7 +94,7 @@ function highScores(initialBoard) {
     dismiss();
     if (state === "loading") { pending = { result, opts }; return false; }
     if (state !== "ok" || !qualifies(result)) return false;
-    current = { board, score: result.score, time: result.time, busy: false, sent: false };
+    current = { board, score: result.score, time: result.time, onSave: opts.onSave, busy: false, sent: false };
     msg.textContent = "";
     form.hidden = false;
     form.scrollIntoView({ block: "nearest" });
@@ -112,8 +114,7 @@ function highScores(initialBoard) {
     msg.textContent = "Saving...";
     let data = null, ok = false;
     try {
-      const body = { board: o.board, name: input.value, score: o.score };
-      if (o.time !== undefined) body.time = o.time;
+      const body = { board: o.board, name: input.value, score: o.score, time: o.time }; // JSON drops whichever is undefined
       const res = await fetch("/api/scores", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       data = await res.json().catch(() => null);
       ok = res.ok && data && Array.isArray(data.scores);
@@ -134,6 +135,7 @@ function highScores(initialBoard) {
       mine = data.rank ? data.rank - 1 : -1;
       msg.textContent = data.rank ? `Saved! You are number ${data.rank}.` : "Saved, but it did not make the top 10.";
       hideForm(had);
+      o.onSave?.();
     }
     render();
   }
