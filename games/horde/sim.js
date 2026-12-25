@@ -1,4 +1,5 @@
 // Horde simulation: no DOM, fixed timestep, all randomness from `rand`, so bots can play it (tests/horde.test.mjs).
+// Why the numbers are what they are, and how to change them: docs/horde-balance.md.
 // World units: x 0..9 (three lanes of 3), y grows upwards from the bottom of the screen. Enemies use the middle lane, gates and crates the sides.
 const HORDE = {
   W: 9, H: 15, SQUAD_Y: 1.8, DT: 1 / 60,
@@ -13,7 +14,8 @@ const HORDE = {
   GATE_COST: 7,       // damage (at hpScale 1) that raises a gate by its base value
   CRATE_HP: 44,
   // The power term keeps pace with a good player; the exponential outgrows any economy, so every run ends.
-  hpScale: (t) => (1 + t / 20) ** 2.4 * Math.exp((t / 85) ** 2),
+  HP_CURVE: { tau: 20, power: 2.4, tail: 85 },
+  hpScale: (t) => (1 + t / HORDE.HP_CURVE.tau) ** HORDE.HP_CURVE.power * Math.exp((t / HORDE.HP_CURVE.tail) ** 2),
   gateScale: (t) => Math.exp(t / 75),
   // hp is multiplied by hpScale. A leak costs `bite` (times gateScale) or `share` of the squad, whichever is more, so it always hurts.
   KINDS: {
