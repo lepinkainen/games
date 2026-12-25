@@ -3,23 +3,26 @@
 const HORDE = {
   W: 9, H: 15, SQUAD_Y: 1.8, DT: 1 / 60,
   METRES: 10,         // distance per second
-  WAVE: 15,           // seconds per wave; intensity follows CURVE within it
-  CURVE: [0.35, 0.6, 1.2, 1.7, 0.9], // relief, build, build, squeeze, payoff
-  START_SQUAD: 10, FIRE_RATE: 2.5, MAX_RATE: 6, MAX_BULLETS: 18,
-  BULLET_SPEED: 26, SQUAD_SPEED: 16, ITEM_SPEED: 1.5,
-  SPAWN: 3.2,         // enemies per second at intensity 1, before growth
-  GATE_COST: 11,      // damage (at hpScale 1) that raises a gate by its base value
-  CRATE_HP: 85,
-  // The second term outgrows any compounding economy, so every run ends.
-  hpScale: (t) => Math.exp(t / 34 + (t / 90) ** 2),
+  WAVE: 15,           // seconds per wave
+  FIELD: 1.8,         // speed of the ground, items and horde alike
+  RANGE: 10.5,        // bullets stop here, so the horde is seen coming before it can be shot
+  ROW: 0.62,          // spacing between ranks
+  BREAK: [3.2, 1],    // gap between formations, shrinking from first to second value over 90 s
+  START_SQUAD: 10, FIRE_RATE: 2.5, MAX_RATE: 6, MAX_BULLETS: 18, DAMAGE_UP: 1.5,
+  BULLET_SPEED: 26, SQUAD_SPEED: 16,
+  GATE_COST: 6.4,      // damage (at hpScale 1) that raises a gate by its base value
+  CRATE_HP: 40,
+  // The power term keeps pace with a good player; the exponential outgrows any economy, so every run ends.
+  hpScale: (t) => (1 + t / 20) ** 2.5 * Math.exp((t / 75) ** 2),
   gateScale: (t) => Math.exp(t / 75),
-  // hp and bite (squad lost on contact) are multiplied by hpScale and gateScale
+  // hp is multiplied by hpScale. A leak costs `bite` (times gateScale) or `share` of the squad, whichever is more, so it always hurts.
   KINDS: {
-    circle: { hp: 3, bite: 2, speed: 1.25, r: 0.24 },
-    triangle: { hp: 2, bite: 2, speed: 2.3, r: 0.26 },
-    square: { hp: 16, bite: 8, speed: 0.95, r: 0.42 },
-    boss: { hp: 110, bite: 40, speed: 0.75, r: 1 },
+    circle: { hp: 0.64, bite: 1, share: 0.02, r: 0.25, xs: [-1.16, -0.58, 0, 0.58, 1.16] },
+    triangle: { hp: 0.52, bite: 1, share: 0.02, r: 0.25, xs: [-1.16, -0.58, 0, 0.58, 1.16] }, // breaks rank and charges at CHARGE_Y
+    square: { hp: 2.6, bite: 3, share: 0.06, r: 0.4, xs: [-0.98, 0, 0.98] },
+    boss: { hp: 29, bite: 20, share: 0.5, r: 1.05, xs: [0] },
   },
+  CHARGE_Y: 7.5, CHARGE: 2.4,
 };
 
 function createHorde(rand = Math.random) {
@@ -34,7 +37,7 @@ function createHorde(rand = Math.random) {
     radius: () => Math.min(1.25, 0.3 + 0.075 * Math.sqrt(s.squad)),
     step,
   };
-  let cooldown = 0, spawnDebt = 0, wave = -1, plan = [], lastCrate = "";
+  let cooldown = 0, wave = -1, plan = [], ranks = [], gap = 0, block = 0, lastCrate = "";
   const between = (a, b) => a + rand() * (b - a);
   const emit = (type, x, y, data) => s.events.push({ type, x, y, ...data });
 
@@ -43,17 +46,28 @@ function createHorde(rand = Math.random) {
     const side = rand() < 0.5 ? 0 : 1, start = n * C.WAVE;
     const at = (o, item, sd) => ({ t: start + o + between(-0.5, 0.5), item, side: sd });
     plan = [at(0.6, "gate", 1 - side), at(4.5, "crate", side), at(6.5, "gate", 1 - side), at(11, "gate", rand() < 0.5 ? 0 : 1)];
-    if (n % 3 === 2) plan.push({ t: start + 9, boss: true });
     plan.sort((a, b) => a.t - b.t);
   }
 
-  function addEnemy(kind) {
+  // Queues the next formation, front rank first: small, medium, large, repeat. Every sixth is led by a boss.
+  function planBlock() {
+    const n = block++, size = n < 3 ? n + 1 : [3, 4, 7][n % 3] + Math.min(9, Math.floor(n * 0.7));
+    if (n % 6 === 5) ranks.push("boss");
+    if (n >= 3 && rand() < 0.6) ranks.push("square");
+    const chargers = n >= 1 ? 1 + Math.floor(rand() * Math.min(3, 1 + n / 4)) : 0;
+    for (let i = 0; i < size; i++) ranks.push(i >= size - chargers ? "triangle" : n >= 6 && i % 5 === 4 ? "square" : "circle");
+    ranks.push("");
+  }
+
+  // Adds the next rank and returns the distance to the one after it.
+  function addRank() {
+    if (!ranks.length) planBlock();
+    const kind = ranks.shift();
+    if (!kind) return C.BREAK[0] + (C.BREAK[1] - C.BREAK[0]) * Math.min(1, s.t / 90);
     const k = C.KINDS[kind], hp = k.hp * C.hpScale(s.t);
-    s.enemies.push({
-      kind, r: k.r, speed: k.speed * between(0.92, 1.08), hp, max: hp, flash: 0,
-      bite: Math.max(1, Math.round(k.bite * C.gateScale(s.t))),
-      x: kind === "boss" ? C.W / 2 : between(3 + k.r, 6 - k.r), y: C.H + k.r,
-    });
+    // `gap` is how far the previous rank overshot its slot; y puts this one exactly in formation
+    for (const dx of k.xs) s.enemies.push({ kind, r: k.r, hp, max: hp, flash: 0, dx, x: C.W / 2 + dx, y: C.H + 1.2 + k.r + gap });
+    return Math.max(C.ROW, k.r * 2 + 0.12);
   }
 
   function addItem({ item, side }) {
@@ -74,7 +88,7 @@ function createHorde(rand = Math.random) {
   }
 
   function openCrate(it) {
-    if (it.reward === "damage") s.damage *= 1.5;
+    if (it.reward === "damage") s.damage *= C.DAMAGE_UP;
     else if (it.reward === "rate") s.rate = Math.min(C.MAX_RATE, s.rate * 1.35);
     else if (it.reward === "freeze") s.freeze = 5;
     else for (const e of s.enemies) hurt(e, 25 * C.hpScale(s.t));
@@ -145,17 +159,14 @@ function createHorde(rand = Math.random) {
     if (w !== wave) planWave((wave = w));
     while (plan.length && plan[0].t <= s.t) {
       const p = plan.shift();
-      if (p.boss) addEnemy("boss");
-      else addItem(p);
+      addItem(p);
     }
 
-    const intensity = C.CURVE[Math.floor(((s.t % C.WAVE) / C.WAVE) * C.CURVE.length)];
-    spawnDebt += dt * intensity * C.SPAWN * Math.min(2.5, 1 + s.t / 90);
-    while (spawnDebt >= 1) {
-      spawnDebt--;
-      const r = rand();
-      addEnemy(w >= 2 && r < 0.08 ? "square" : w >= 1 && r < 0.28 ? "triangle" : "circle");
-    }
+    // Freezing slows the march itself, so ranks still to come keep their spacing.
+    s.freeze = Math.max(0, s.freeze - dt);
+    const march = C.FIELD * (s.freeze ? 0.3 : 1) * dt;
+    gap -= march;
+    while (gap <= 0) gap += addRank();
 
     const dx = Math.max(0.6, Math.min(C.W - 0.6, s.target)) - s.x, lim = C.SQUAD_SPEED * dt;
     s.x += Math.max(-lim, Math.min(lim, dx));
@@ -163,23 +174,25 @@ function createHorde(rand = Math.random) {
     fire(dt);
     for (const b of s.bullets) fly(b, dt);
 
-    s.freeze = Math.max(0, s.freeze - dt);
-    const slow = s.freeze ? 0.3 : 1, reach = s.radius();
+    const reach = s.radius();
     for (const e of s.enemies) {
       if (e.dead) continue;
       e.flash -= dt;
-      const vy = e.speed * slow * dt;
-      e.y = Math.max(C.SQUAD_Y, e.y - vy);
-      if (e.y < 5) e.x += Math.max(-1, Math.min(1, s.x - e.x)) * 4.5 * slow * dt; // the last stretch homes in: hiding in a side lane is not safe
+      const k = C.KINDS[e.kind], charging = e.kind === "triangle" && e.y < C.CHARGE_Y;
+      e.y = Math.max(C.SQUAD_Y, e.y - march * (charging ? C.CHARGE : 1));
+      if (e.y < 4.2) { // the last stretch turns on the squad, keeping ranks: hiding in a side lane is not safe
+        const lim = 3.5 * march;
+        e.x += Math.max(-lim, Math.min(lim, s.x + e.dx * Math.min(1, reach) - e.x));
+      }
       if (Math.hypot(e.x - s.x, e.y - C.SQUAD_Y) < reach + e.r) {
         e.dead = true;
-        lose(e.bite, e.x, e.y);
+        lose(Math.ceil(Math.max(k.bite * C.gateScale(s.t), k.share * s.squad)), e.x, e.y);
       }
     }
     for (const it of s.items) {
       if (it.dead) continue;
       it.flash -= dt;
-      it.y -= C.ITEM_SPEED * dt;
+      it.y -= C.FIELD * dt;
       if (it.y > C.SQUAD_Y + it.h / 2) continue;
       if (it.type === "gate" && Math.abs(it.x - s.x) < it.w / 2) {
         const v = Math.round(it.value);
@@ -192,7 +205,7 @@ function createHorde(rand = Math.random) {
     }
     s.enemies = s.enemies.filter((e) => !e.dead);
     s.items = s.items.filter((i) => !i.dead);
-    s.bullets = s.bullets.filter((b) => b.dmg > 1e-9 && b.y < C.H);
+    s.bullets = s.bullets.filter((b) => b.dmg > 1e-9 && b.y < C.RANGE);
   }
 
   return s;
