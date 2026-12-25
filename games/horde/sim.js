@@ -10,17 +10,17 @@ const HORDE = {
   BREAK: [3.2, 1],    // gap between formations, shrinking from first to second value over 90 s
   START_SQUAD: 10, FIRE_RATE: 2.5, MAX_RATE: 6, MAX_BULLETS: 18, DAMAGE_UP: 1.5,
   BULLET_SPEED: 26, SQUAD_SPEED: 16,
-  GATE_COST: 6.4,      // damage (at hpScale 1) that raises a gate by its base value
-  CRATE_HP: 40,
+  GATE_COST: 7,       // damage (at hpScale 1) that raises a gate by its base value
+  CRATE_HP: 44,
   // The power term keeps pace with a good player; the exponential outgrows any economy, so every run ends.
-  hpScale: (t) => (1 + t / 20) ** 2.5 * Math.exp((t / 75) ** 2),
+  hpScale: (t) => (1 + t / 20) ** 2.4 * Math.exp((t / 85) ** 2),
   gateScale: (t) => Math.exp(t / 75),
   // hp is multiplied by hpScale. A leak costs `bite` (times gateScale) or `share` of the squad, whichever is more, so it always hurts.
   KINDS: {
-    circle: { hp: 0.64, bite: 1, share: 0.02, r: 0.25, xs: [-1.16, -0.58, 0, 0.58, 1.16] },
-    triangle: { hp: 0.52, bite: 1, share: 0.02, r: 0.25, xs: [-1.16, -0.58, 0, 0.58, 1.16] }, // breaks rank and charges at CHARGE_Y
-    square: { hp: 2.6, bite: 3, share: 0.06, r: 0.4, xs: [-0.98, 0, 0.98] },
-    boss: { hp: 29, bite: 20, share: 0.5, r: 1.05, xs: [0] },
+    circle: { hp: 0.8, bite: 1, share: 0.02, r: 0.25, xs: [-1.16, -0.58, 0, 0.58, 1.16] },
+    triangle: { hp: 0.65, bite: 1, share: 0.02, r: 0.25, xs: [-1.16, -0.58, 0, 0.58, 1.16] }, // breaks rank and charges at CHARGE_Y
+    square: { hp: 3.2, bite: 3, share: 0.06, r: 0.4, xs: [-0.98, 0, 0.98] },
+    boss: { hp: 36, bite: 20, share: 0.5, r: 1.05, xs: [0] },
   },
   CHARGE_Y: 7.5, CHARGE: 2.4,
 };
