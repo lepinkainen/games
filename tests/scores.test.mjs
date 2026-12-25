@@ -95,6 +95,7 @@ test("validation rejects bad input without touching Redis", async () => {
     { board: "blocks", name: "AAA", score: 150 },
     { board: "blocks", name: "AAA", score: 0 },
     { board: "blocks", name: "AAA", score: 5000100 },
+    { board: "horde", name: "AAA", score: 10000 },
     { board: "fifteen", name: "AAA", score: 19, time: 5 },
     { board: "fifteen", name: "AAA", score: 10000, time: 5 },
     { board: "fifteen", name: "AAA", score: 50 },

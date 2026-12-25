@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Horde</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/common.css" />
+    <style>
+      main {
+        padding-top: 0.5rem;
+      }
+      h1 {
+        margin: 0.25rem 0;
+      }
+      .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+      }
+      .scores {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin: 0.25rem 0;
+        font-size: 0.875rem;
+        white-space: nowrap;
+      }
+      .scores b {
+        color: var(--accent);
+      }
+      canvas {
+        display: block;
+        /* 9:15 board that leaves room for the header and buttons on a phone */
+        width: min(100%, 26rem, max(12rem, (100vh - 11rem) * 0.6));
+        width: min(100%, 26rem, max(12rem, (100dvh - 11rem) * 0.6));
+        aspect-ratio: 9 / 15;
+        margin: 0 auto;
+        outline: 2px solid var(--line);
+        border-radius: 4px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .buttons {
+        display: flex;
+        justify-content: center;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <h1>Horde</h1>
+        <a href="/">All games</a>
+      </div>
+      <div class="scores">
+        <span>Dist <b id="dist">0</b></span>
+        <span>Dmg <b id="dmg">x1</b></span>
+        <span>Rate <b id="rate">x1</b></span>
+        <span>Best <b id="best">0</b></span>
+      </div>
+      <canvas id="board" aria-label="Horde playfield"></canvas>
+      <p id="status" class="sr" role="status" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="pause" type="button">Pause</button>
+        <button id="restart" type="button">Restart</button>
+      </div>
+      <p>Drag, move the mouse, or use the left and right arrows (A and D). Your squad fires by itself.</p>
+      <ul>
+        <li>The horde comes down the middle. Anything that touches you costs squad members.</li>
+        <li>Shoot a gate to raise its number, then stand in its lane to collect it. Red gates cost you.</li>
+        <li>Shoot a yellow crate open before it passes: DMG and RATE are permanent, BOMB hits everything, FREEZE slows the horde.</li>
+      </ul>
+    </main>
+    <script src="/static/scores.js"></script>
+    <script src="sim.js"></script>
+    <script>
+      const hs = highScores("horde");
+      const $ = (id) => document.getElementById(id);
+      const canvas = $("board"), ctx = canvas.getContext("2d");
+      const { W, H, SQUAD_Y, DT, METRES, ITEM_SPEED } = HORDE;
+      const COLORS = { circle: "#ff5d5d", triangle: "#ff9f43", square: "#b57bff", boss: "#ff4fa3" };
+      const REWARDS = { damage: "DMG x1.5", rate: "RATE x1.35", bomb: "BOMB", freeze: "FREEZE" };
+      const calm = matchMedia("(prefers-reduced-motion: reduce)");
+      const keys = new Set();
+      let sim, state, best = 0, runBest = 0, endedAt = 0, offerTimer;
+      let last = 0, acc = 0, fx = [], shake = 0, k = 1; // k: pixels per world unit
+      // state: ready | running | paused | over
+
+      try { best = Number(localStorage.getItem("horde-best")) || 0; } catch (e) {}
+
+      const short = (n) => {
+        const a = Math.abs(n);
+        return a < 1000 ? String(Math.round(n)) : a < 1e6 ? (n / 1e3).toFixed(a < 1e4 ? 1 : 0) + "k" : (n / 1e6).toFixed(1) + "M";
+      };
+      const signed = (n) => (n > 0 ? "+" : "") + short(n);
+      const say = (msg) => { $("status").textContent = msg; };
+      const set = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+
+      // read from the page: Skip and late-loading scores change it without a callback
+      const formShown = () => !document.querySelector(".hs-form").hidden;
+
+      function reset() {
+        sim = createHorde();
+        state = "ready";
+        fx = [];
+        acc = shake = 0;
+        runBest = best; // the line to beat stays put during the run
+        clearTimeout(offerTimer);
+        hs.dismiss();
+        $("pause").textContent = "Pause";
+        say("Ready.");
+      }
+
+      function start() {
+        state = "running";
+        say("");
+      }
+
+      function finish() {
+        state = "over";
+        endedAt = performance.now();
+        const d = sim.distance();
+        if (d > best) {
+          best = d;
+          try { localStorage.setItem("horde-best", best); } catch (e) {}
+        }
+        say(`Overrun at ${d} metres.${d > runBest ? " New best!" : ""}`);
+        // the form scrolls into view, so let the result be seen first
+        offerTimer = setTimeout(() => { if (d > 0) hs.offer({ score: d }); }, 1200);
+      }
+
+      function togglePause() {
+        if (state === "running") state = "paused";
+        else if (state === "paused") state = "running";
+        else if (state === "ready") return start();
+        else return;
+        keys.clear();
+        $("pause").textContent = state === "paused" ? "Resume" : "Pause";
+        say(state === "paused" ? "Paused." : "");
+      }
+
+      // Tap or Space. The delay stops a finger still steering from skipping the result.
+      function primary() {
+        if (state === "over") {
+          if (formShown() || performance.now() - endedAt < 1300) return;
+          reset();
+          start();
+        } else if (state !== "running") togglePause();
+      }
+
+      // ---- effects ----
+      function absorb() {
+        for (const e of sim.events) {
+          if (e.type === "kill") {
+            const n = calm.matches ? 0 : e.kind === "boss" ? 24 : fx.length > 150 ? 0 : 4;
+            for (let i = 0; i < n; i++) {
+              const a = Math.random() * 7, v = 1 + Math.random() * 3;
+              fx.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, max: 0.35, color: COLORS[e.kind] });
+            }
+          } else {
+            const text = e.type === "crate" ? REWARDS[e.reward] : signed(e.type === "gain" ? e.n : -e.n);
+            const color = e.type === "crate" ? "#ffe066" : e.type === "gain" ? "#5bb8ff" : "#ff5d5d";
+            fx.push({ x: e.x, y: e.y + 0.8, vx: 0, vy: 1.6, life: 0.9, max: 0.9, color, text, size: e.type === "loss" ? 0.5 : 0.75 });
+            if (e.type === "loss" || e.reward === "bomb") shake = 0.2;
+          }
+        }
+        sim.events.length = 0;
+      }
+
+      // ---- drawing (world y is up, screen y is down) ----
+      const X = (x) => x * k, Y = (y) => (H - y) * k;
+
+      function text(str, x, y, size, color, align = "center") {
+        ctx.font = `bold ${size * k}px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.textAlign = align;
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = size * k * 0.2;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#0d0f14";
+        ctx.strokeText(str, X(x), Y(y));
+        ctx.fillStyle = color;
+        ctx.fillText(str, X(x), Y(y));
+      }
+
+      function polygon(x, y, r, sides, turn) {
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const a = turn + (i * 2 * Math.PI) / sides;
+          ctx.lineTo(X(x) + Math.cos(a) * r * k, Y(y) + Math.sin(a) * r * k);
+        }
+        ctx.closePath();
+      }
+
+      function drawEnemy(e) {
+        if (e.kind === "circle") {
+          ctx.beginPath();
+          ctx.arc(X(e.x), Y(e.y), e.r * k, 0, 7);
+        } else if (e.kind === "triangle") polygon(e.x, e.y, e.r * 1.25, 3, Math.PI / 2);
+        else if (e.kind === "square") polygon(e.x, e.y, e.r * 1.3, 4, Math.PI / 4);
+        else polygon(e.x, e.y, e.r * 1.1, 6, 0);
+        ctx.fillStyle = e.flash > 0 ? "#fff" : COLORS[e.kind];
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, 0.05 * k);
+        ctx.strokeStyle = sim.freeze ? "#9be7ff" : "#0d0f14";
+        ctx.stroke();
+      }
+
+      function drawItem(it) {
+        const x = X(it.x - it.w / 2), y = Y(it.y + it.h / 2), w = it.w * k, h = it.h * k;
+        const gate = it.type === "gate", v = gate && Math.round(it.value);
+        const color = !gate ? "#e0b020" : v > 0 ? "#2f7fe0" : "#c23b3b";
+        ctx.globalAlpha = gate ? 0.75 : 1;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = 1;
+        if (it.flash > 0) {
+          ctx.fillStyle = "rgba(255,255,255,0.25)";
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.lineWidth = 0.07 * k;
+        ctx.strokeStyle = gate && it.value >= it.max ? "#7cffb2" : gate ? "#e6e8ee" : "#ffe066";
+        ctx.strokeRect(x, y, w, h);
+        if (gate) return text(it.value >= it.max ? `${signed(v)} MAX` : signed(v), it.x, it.y, 0.6, "#fff");
+        text(REWARDS[it.reward], it.x, it.y + 0.35, 0.42, "#fff");
+        text(short(Math.ceil(it.hp)), it.x, it.y - 0.3, 0.6, "#fff");
+      }
+
+      function drawSquad() {
+        const r = sim.radius(), n = Math.min(70, sim.squad), dot = 0.17;
+        ctx.fillStyle = "#5bb8ff";
+        ctx.strokeStyle = "#0d0f14";
+        ctx.lineWidth = Math.max(1, 0.04 * k);
+        for (let i = 0; i < n; i++) { // sunflower packing
+          const d = Math.sqrt((i + 0.5) / n) * r * 0.9, a = i * 2.39996;
+          ctx.beginPath();
+          ctx.arc(X(sim.x + Math.cos(a) * d), Y(SQUAD_Y + Math.sin(a) * d * 0.75), dot * k, 0, 7);
+          ctx.fill();
+          ctx.stroke();
+        }
+        text(short(sim.squad), sim.x, SQUAD_Y - r * 0.75 - 0.42, 0.6, "#fff");
+      }
+
+      function draw() {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = "#0d0f14";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (shake > 0 && !calm.matches) ctx.translate((Math.random() - 0.5) * shake * k, (Math.random() - 0.5) * shake * k);
+        ctx.fillStyle = "#1a1418";
+        ctx.fillRect(X(3), 0, X(3), canvas.height);
+        ctx.fillStyle = "#262a36";
+        for (const x of [3, 6]) ctx.fillRect(X(x) - 0.04 * k, 0, 0.08 * k, canvas.height);
+        for (let i = 0; i < 6; i++) { // scrolling ground marks
+          const y = (((i * 3 - sim.t * ITEM_SPEED) % 18) + 18) % 18 - 1;
+          ctx.fillRect(0, Y(y), canvas.width, 0.03 * k);
+        }
+
+        const toBest = SQUAD_Y + (runBest / METRES - sim.t) * ITEM_SPEED;
+        if (runBest && toBest < H && toBest > 0) {
+          ctx.fillStyle = "#7cffb2";
+          ctx.fillRect(0, Y(toBest), canvas.width, 0.08 * k);
+          text(`BEST ${runBest}`, 0.15, toBest + 0.3, 0.4, "#7cffb2", "left");
+        }
+
+        sim.items.forEach(drawItem);
+        ctx.fillStyle = "#fff6c2";
+        for (const b of sim.bullets) ctx.fillRect(X(b.x) - 0.035 * k, Y(b.y), 0.07 * k, 0.35 * k);
+        const bosses = sim.enemies.filter((e) => e.kind === "boss");
+        bosses.forEach(drawEnemy); // under the small ones, with the hp on top
+        for (const e of sim.enemies) if (e.kind !== "boss") drawEnemy(e);
+        for (const e of bosses) text(short(Math.max(1, e.hp)), e.x, e.y, 0.6, "#fff");
+        drawSquad();
+        for (const f of fx) {
+          ctx.globalAlpha = Math.max(0, f.life / f.max);
+          if (f.text) text(f.text, Math.max(1.4, Math.min(W - 1.4, f.x)), f.y, f.size, f.color);
+          else {
+            ctx.fillStyle = f.color;
+            ctx.fillRect(X(f.x) - 0.06 * k, Y(f.y) - 0.06 * k, 0.12 * k, 0.12 * k);
+          }
+        }
+        ctx.globalAlpha = 1;
+        if (state !== "running") overlay();
+
+        set("dist", String(sim.distance()));
+        set("dmg", "x" + sim.damage.toFixed(1).replace(".0", ""));
+        set("rate", "x" + (sim.rate / HORDE.FIRE_RATE).toFixed(1).replace(".0", ""));
+        set("best", String(Math.max(best, sim.distance())));
+      }
+
+      function overlay() {
+        ctx.fillStyle = "rgba(13,15,20,0.65)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const mid = W / 2;
+        if (state === "ready") {
+          text("HORDE", mid, 9.5, 1.3, "#7cffb2");
+          text("Tap or Space to start", mid, 8, 0.5, "#e6e8ee");
+        } else if (state === "paused") {
+          text("PAUSED", mid, 9, 1.1, "#ffb454");
+          text("Tap or Space to resume", mid, 7.8, 0.5, "#e6e8ee");
+        } else {
+          const d = sim.distance();
+          text("OVERRUN", mid, 10.5, 1.1, "#ff5d5d");
+          text(`${d} m`, mid, 9, 1.2, "#fff");
+          text(d > runBest ? "New best!" : `${runBest - d} m short of your best`, mid, 7.8, 0.48, d > runBest ? "#7cffb2" : "#ffb454");
+          text(formShown() ? "Save your score below" : "Tap or Space to retry", mid, 6.6, 0.5, "#e6e8ee");
+        }
+      }
+
+      function frame(now) {
+        const dt = Math.min(0.1, (now - last) / 1000 || 0); // slow frames slow the game rather than skipping it
+        last = now;
+        if (state === "running") {
+          const dir = (keys.has("right") ? 1 : 0) - (keys.has("left") ? 1 : 0);
+          if (dir) sim.target = Math.max(0.6, Math.min(W - 0.6, sim.x + dir * 11 * dt + dir * 0.05));
+          acc += dt;
+          while (acc >= DT && !sim.over) {
+            sim.step(DT);
+            acc -= DT;
+          }
+          absorb();
+          if (sim.over) finish();
+        }
+        if (state !== "paused") {
+          shake = Math.max(0, shake - dt);
+          for (const f of fx) {
+            f.x += f.vx * dt;
+            f.y += f.vy * dt;
+            f.life -= dt;
+          }
+          fx = fx.filter((f) => f.life > 0);
+        }
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      // ---- input ----
+      const KEY = { ArrowLeft: "left", a: "left", A: "left", ArrowRight: "right", d: "right", D: "right" };
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const onButton = e.target.closest && e.target.closest("button, a");
+        if (KEY[e.key]) {
+          e.preventDefault();
+          keys.add(KEY[e.key]);
+          if (state === "ready") start();
+        } else if (e.key === " " && !onButton) {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (state === "running") togglePause();
+          else primary();
+        }
+      });
+      document.addEventListener("keyup", (e) => {
+        if (!KEY[e.key]) return;
+        keys.delete(KEY[e.key]);
+        if (!keys.size) sim.target = sim.x;
+      });
+      window.addEventListener("blur", () => keys.clear());
+
+      // Touch steers relative to where the finger lands, so it never covers the squad; a mouse steers directly.
+      let drag = null;
+      const worldX = (e) => (e.offsetX / canvas.clientWidth) * W;
+      const steer = (x) => { sim.target = Math.max(0.6, Math.min(W - 0.6, x)); };
+      canvas.addEventListener("pointerdown", (e) => {
+        if (drag || e.button) return;
+        canvas.setPointerCapture(e.pointerId);
+        primary();
+        drag = { id: e.pointerId, x: worldX(e) };
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (state !== "running") return;
+        if (e.pointerType === "mouse") return steer(worldX(e));
+        if (!drag || drag.id !== e.pointerId) return;
+        const x = worldX(e);
+        steer(sim.target + (x - drag.x) * 1.3);
+        drag.x = x;
+      });
+      for (const type of ["pointerup", "pointercancel"])
+        canvas.addEventListener(type, (e) => { if (drag && drag.id === e.pointerId) drag = null; });
+
+      $("pause").addEventListener("click", togglePause);
+      $("restart").addEventListener("click", reset);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && state === "running") togglePause();
+      });
+
+      function resize() {
+        canvas.width = Math.round(canvas.clientWidth * Math.min(3, window.devicePixelRatio || 1));
+        canvas.height = Math.round((canvas.width * H) / W);
+        k = canvas.width / W;
+      }
+      new ResizeObserver(resize).observe(canvas);
+
+      reset();
+      resize();
+      requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
