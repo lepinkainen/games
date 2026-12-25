@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bots, play } from "./horde-bots.mjs";
+import { bots, createHorde, HORDE, play, rng } from "./horde-bots.mjs";
 
 const median = (bot, n = 15) => Array.from({ length: n }, (_, i) => play(bot, i + 1).t).sort((a, b) => a - b)[n >> 1];
 
@@ -10,9 +10,25 @@ test("the same seed and inputs replay identically", () => {
   assert.equal(a.damage, b.damage);
 });
 
-test("every run ends, and mixing lanes beats sticking to one", () => {
+test("every run ends, and playing better pays", () => {
   const m = Object.fromEntries(Object.entries(bots).map(([k, b]) => [k, median(b)]));
-  for (const [k, t] of Object.entries(m)) assert.ok(t > 20 && t < 400, `${k}: ${t}`);
-  assert.ok(m.balanced > m.idle * 1.5, JSON.stringify(m));
-  assert.ok(m.balanced > m.greedy * 1.3, JSON.stringify(m));
+  for (const [k, t] of Object.entries(m)) assert.ok(t > 10 && t < 240, `${k}: ${t}`);
+  assert.ok(m.expert > 3 * Math.max(m.idle, m.greedy), JSON.stringify(m));
+  assert.ok(m.expert > m.careful && m.careful > m.idle, JSON.stringify(m));
+});
+
+test("the horde marches in ranks and cannot be shot beyond the firing range", () => {
+  const s = createHorde(rng(3));
+  s.target = 1.5;
+  for (let i = 0; i < 60 * 9; i++) {
+    s.step();
+    for (const e of s.enemies) {
+      if (e.y > HORDE.RANGE + 0.5) assert.equal(e.hp, e.max);
+      if (e.kind === "circle" && e.y > 4.2) assert.equal(e.x, HORDE.W / 2 + e.dx);
+    }
+  }
+  const far = s.enemies.filter((e) => e.kind === "circle" && e.y > 4.2);
+  const ys = [...new Set(far.map((e) => e.y.toFixed(3)))].map(Number).sort((a, b) => a - b);
+  assert.ok(ys.length > 2);
+  assert.equal(far.length, ys.length * 5);
 });
