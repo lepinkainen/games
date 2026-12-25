@@ -38,7 +38,7 @@ Measured with `tests/horde-tune.mjs` (41 seeds, a bot decision every 0.25 s). Cu
 | Bot | p10 / p50 / p90 |
 |---|---|
 | `expert` | 99 / 138 / 167 s |
-| `careful` | 15 / 34 / 112 s |
+| `careful` | 15 / 26 / 112 s |
 
 - `expert` is the reference. It was accepted because on version 1 it had a median squad of 1014 at 137 s, and a real run had about 1000 at 1372 m.
 - Watch `front`, the closest any enemy gets (the squad stands at y = 1.8, range ends at 10.5). A value above about 7 mid-run means that stretch is slack.

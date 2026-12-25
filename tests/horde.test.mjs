@@ -32,3 +32,24 @@ test("the horde marches in ranks and cannot be shot beyond the firing range", ()
   assert.ok(ys.length > 2);
   assert.equal(far.length, ys.length * 5);
 });
+
+test("a gate counts only while level with the squad", () => {
+  // Enters a red gate's lane `delay` seconds after the gate reaches the squad; returns the squad lost.
+  const lossAfter = (delay) => {
+    const s = createHorde(rng(1));
+    while (!s.items.length) s.step();
+    const gate = s.items[0];
+    gate.value = -5;
+    let reached = null;
+    while (s.items.includes(gate)) {
+      s.enemies.length = 0; // only the gate can cost squad here
+      if (reached === null && gate.y <= HORDE.SQUAD_Y + gate.h / 2) reached = s.t;
+      if (reached !== null && s.t - reached >= delay) s.x = s.target = gate.x;
+      s.step();
+    }
+    return HORDE.START_SQUAD - s.squad;
+  };
+  assert.equal(lossAfter(0.2), 5);
+  assert.equal(lossAfter(0.6), 0);
+  assert.equal(lossAfter(1.5), 0);
+});

@@ -196,7 +196,8 @@ function createHorde(rand = Math.random) {
       it.flash -= dt;
       it.y -= C.FIELD * dt;
       if (it.y > C.SQUAD_Y + it.h / 2) continue;
-      if (it.type === "gate" && Math.abs(it.x - s.x) < it.w / 2) {
+      const level = it.y >= C.SQUAD_Y - it.h / 2; // once past the squad, a gate is missed or dodged for good
+      if (it.type === "gate" && level && Math.abs(it.x - s.x) < it.w / 2) {
         const v = Math.round(it.value);
         it.dead = true;
         if (v > 0) {
