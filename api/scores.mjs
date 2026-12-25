@@ -11,6 +11,7 @@ const RATE_LIMIT = 10; // POSTs per IP per fixed 60 s window
 const BOARDS = {
   snake: { high: true, min: 1, max: 397, step: 1 },
   blocks: { high: true, min: 100, max: 5000000, step: 100 },
+  horde: { high: true, min: 1, max: 9999, step: 1 }, // metres, 10 per second
   fifteen: { min: 20, max: 9999 },
   "solitaire-1": { min: 52, max: 9999 }, // the suffix is the draw count
   "solitaire-3": { min: 52, max: 9999 },
